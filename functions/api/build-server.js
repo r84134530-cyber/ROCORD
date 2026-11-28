@@ -1,10 +1,12 @@
 
 const API = "https://discord.com/api/v10";
 
-const MANAGE_GUILD = 0x20n;
-const ADMINISTRATOR = 0x8n;
-const MANAGE_CHANNELS = 0x10n;
-const MANAGE_ROLES = 0x10000n;
+const PERMISSIONS = {
+  ADMINISTRATOR: 0x8n,
+  MANAGE_GUILD: 0x20n,
+  MANAGE_CHANNELS: 0x10n,
+  MANAGE_ROLES: 0x10000n
+};
 
 function json(data, status = 200) {
   return new Response(JSON.stringify(data), {
@@ -18,37 +20,59 @@ function json(data, status = 200) {
 
 function hasPermission(value, permission) {
   try {
-    const permissions = BigInt(value || "0");
-    return (permissions & permission) === permission;
+    return (BigInt(value || "0") & permission) === permission;
   } catch {
     return false;
   }
 }
 
+function delay(ms) {
+  return new Promise(resolve => setTimeout(resolve, ms));
+}
+
 async function discordRequest(path, token, method = "GET", body = null) {
-  const response = await fetch(`${API}${path}`, {
-    method,
-    headers: {
-      Authorization: `Bot ${token}`,
-      "Content-Type": "application/json"
-    },
-    body: body ? JSON.stringify(body) : undefined
-  });
+  for (let attempt = 0; attempt < 4; attempt++) {
+    const response = await fetch(`${API}${path}`, {
+      method,
+      headers: {
+        Authorization: `Bot ${token}`,
+        "Content-Type": "application/json"
+      },
+      body: body ? JSON.stringify(body) : undefined
+    });
 
-  const data = await response.json().catch(() => ({}));
+    if (response.status === 429) {
+      const data = await response.json().catch(() => ({}));
+      const wait = Math.min(
+        Number(data.retry_after || 1) * 1000,
+        10000
+      );
 
-  if (!response.ok) {
-    throw new Error(
-      data.message || `Discord API error ${response.status}`
-    );
+      if (attempt < 3) {
+        await delay(wait);
+        continue;
+      }
+
+      throw new Error("Discord API este momentan limitat.");
+    }
+
+    const data = await response.json().catch(() => ({}));
+
+    if (!response.ok) {
+      throw new Error(
+        data.message || `Discord API error ${response.status}`
+      );
+    }
+
+    return data;
   }
 
-  return data;
+  throw new Error("Cererea Discord nu a putut fi finalizată.");
 }
 
 async function getSession(request, env) {
-  const cookie = request.headers.get("Cookie") || "";
-  const match = cookie.match(/(?:^|;\s*)rocord_session=([^;]+)/);
+  const cookies = request.headers.get("Cookie") || "";
+  const match = cookies.match(/(?:^|;\s*)rocord_session=([^;]+)/);
 
   if (!match) return null;
 
@@ -59,6 +83,8 @@ async function getSession(request, env) {
   const encrypted = await env.ROCORD_SESSIONS.get(`session:${id}`);
 
   if (!encrypted) return null;
+
+  const stored = JSON.parse(encrypted);
 
   const secret = await crypto.subtle.digest(
     "SHA-256",
@@ -73,11 +99,14 @@ async function getSession(request, env) {
     ["decrypt"]
   );
 
-  const stored = JSON.parse(encrypted);
-  const iv = Uint8Array.from(atob(stored.iv), c => c.charCodeAt(0));
+  const iv = Uint8Array.from(
+    atob(stored.iv),
+    character => character.charCodeAt(0)
+  );
+
   const ciphertext = Uint8Array.from(
     atob(stored.data),
-    c => c.charCodeAt(0)
+    character => character.charCodeAt(0)
   );
 
   const decrypted = await crypto.subtle.decrypt(
@@ -86,33 +115,123 @@ async function getSession(request, env) {
     ciphertext
   );
 
-  return JSON.parse(new TextDecoder().decode(decrypted));
+  return JSON.parse(
+    new TextDecoder().decode(decrypted)
+  );
+}
+
+function validateStructure(server) {
+  if (
+    !server ||
+    typeof server !== "object" ||
+    !Array.isArray(server.categories) ||
+    !Array.isArray(server.roles)
+  ) {
+    throw new Error("Structura serverului este invalidă.");
+  }
+
+  if (
+    server.categories.length > 30 ||
+    server.roles.length > 30
+  ) {
+    throw new Error("Maximum 30 categorii și 30 de roluri.");
+  }
+
+  let totalChannels = 0;
+
+  for (const category of server.categories) {
+    if (
+      typeof category.name !== "string" ||
+      !category.name.trim() ||
+      category.name.length > 100 ||
+      !Array.isArray(category.channels)
+    ) {
+      throw new Error("O categorie are date invalide.");
+    }
+
+    totalChannels += category.channels.length;
+
+    for (const channel of category.channels) {
+      if (
+        typeof channel.name !== "string" ||
+        !channel.name.trim() ||
+        channel.name.length > 100 ||
+        !["text", "voice"].includes(channel.type)
+      ) {
+        throw new Error("Un canal are date invalide.");
+      }
+    }
+  }
+
+  if (totalChannels > 100) {
+    throw new Error("Maximum 100 de canale.");
+  }
+
+  for (const role of server.roles) {
+    if (
+      typeof role.name !== "string" ||
+      !role.name.trim() ||
+      role.name.length > 100
+    ) {
+      throw new Error("Un rol are un nume invalid.");
+    }
+
+    if (
+      role.color &&
+      !/^#[0-9a-fA-F]{6}$/.test(role.color)
+    ) {
+      throw new Error(`Culoare invalidă pentru rolul ${role.name}.`);
+    }
+  }
+
+  return totalChannels;
+}
+
+function colorToInteger(color) {
+  if (!color) return 0;
+
+  return parseInt(color.replace("#", ""), 16);
 }
 
 export async function onRequestPost({ request, env }) {
+  const created = {
+    categories: 0,
+    channels: 0,
+    roles: 0
+  };
+
   try {
-    if (!env.ROCORD_SESSIONS ||
-        !env.SESSION_SECRET ||
-        !env.DISCORD_BOT_TOKEN) {
+    if (
+      !env.ROCORD_SESSIONS ||
+      !env.SESSION_SECRET ||
+      !env.DISCORD_BOT_TOKEN
+    ) {
       return json({
         success: false,
-        error: "Configurația serverului este incompletă."
+        error: "Configurația Cloudflare este incompletă."
       }, 500);
+    }
+
+    const origin = request.headers.get("Origin");
+
+    if (origin && origin !== new URL(request.url).origin) {
+      return json({
+        success: false,
+        error: "Origine neautorizată."
+      }, 403);
     }
 
     const session = await getSession(request, env);
 
-    if (!session || !session.user || !session.user.id) {
+    if (
+      !session ||
+      !session.user ||
+      !session.access_token ||
+      session.session_expires_at < Date.now()
+    ) {
       return json({
         success: false,
         error: "Sesiune expirată. Reconectează-te cu Discord."
-      }, 401);
-    }
-
-    if (session.session_expires_at < Date.now()) {
-      return json({
-        success: false,
-        error: "Sesiunea a expirat. Reconectează-te."
       }, 401);
     }
 
@@ -127,82 +246,10 @@ export async function onRequestPost({ request, env }) {
       }, 400);
     }
 
-    if (!server ||
-        typeof server !== "object" ||
-        !Array.isArray(server.categories) ||
-        !Array.isArray(server.roles)) {
-      return json({
-        success: false,
-        error: "Structura serverului este invalidă."
-      }, 400);
-    }
+    const totalChannels = validateStructure(server);
 
-    if (
-      server.categories.length > 30 ||
-      server.roles.length > 30
-    ) {
-      return json({
-        success: false,
-        error: "Structura depășește limitele ROCORD."
-      }, 400);
-    }
-
-    const categories = server.categories;
-
-    let totalChannels = 0;
-
-    for (const category of categories) {
-      if (
-        typeof category.name !== "string" ||
-        !category.name.trim() ||
-        category.name.length > 100 ||
-        !Array.isArray(category.channels)
-      ) {
-        return json({
-          success: false,
-          error: "O categorie are date invalide."
-        }, 400);
-      }
-
-      totalChannels += category.channels.length;
-
-      for (const channel of category.channels) {
-        if (
-          typeof channel.name !== "string" ||
-          !channel.name.trim() ||
-          channel.name.length > 100 ||
-          !["text", "voice"].includes(channel.type)
-        ) {
-          return json({
-            success: false,
-            error: "Un canal are date invalide."
-          }, 400);
-        }
-      }
-    }
-
-    if (totalChannels > 100) {
-      return json({
-        success: false,
-        error: "Sunt permise maximum 100 de canale."
-      }, 400);
-    }
-
-    for (const role of server.roles) {
-      if (
-        typeof role.name !== "string" ||
-        !role.name.trim() ||
-        role.name.length > 100
-      ) {
-        return json({
-          success: false,
-          error: "Un rol are un nume invalid."
-        }, 400);
-      }
-    }
-
-    // Verificăm drepturile utilizatorului în Discord.
-    const userGuildsResponse = await fetch(
+    // Verificăm permisiunile utilizatorului.
+    const userResponse = await fetch(
       `${API}/users/@me/guilds`,
       {
         headers: {
@@ -211,15 +258,18 @@ export async function onRequestPost({ request, env }) {
       }
     );
 
-    if (!userGuildsResponse.ok) {
+    if (!userResponse.ok) {
       return json({
         success: false,
-        error: "Nu am putut verifica permisiunile contului Discord."
+        error: "Reconectează-te cu Discord și încearcă din nou."
       }, 401);
     }
 
-    const userGuilds = await userGuildsResponse.json();
-    const userGuild = userGuilds.find(g => g.id === guildId);
+    const userGuilds = await userResponse.json();
+
+    const userGuild = userGuilds.find(
+      guild => guild.id === guildId
+    );
 
     if (!userGuild) {
       return json({
@@ -228,19 +278,25 @@ export async function onRequestPost({ request, env }) {
       }, 403);
     }
 
-    const canManageGuild =
+    const userCanManage =
       userGuild.owner === true ||
-      hasPermission(userGuild.permissions, ADMINISTRATOR) ||
-      hasPermission(userGuild.permissions, MANAGE_GUILD);
+      hasPermission(
+        userGuild.permissions,
+        PERMISSIONS.ADMINISTRATOR
+      ) ||
+      hasPermission(
+        userGuild.permissions,
+        PERMISSIONS.MANAGE_GUILD
+      );
 
-    if (!canManageGuild) {
+    if (!userCanManage) {
       return json({
         success: false,
-        error: "Nu ai permisiunea Manage Server."
+        error: "Nu ai permisiunea necesară pentru acest server."
       }, 403);
     }
 
-    // Verificăm botul și permisiunile sale actuale.
+    // Verificăm botul.
     const botGuild = await discordRequest(
       `/guilds/${guildId}`,
       env.DISCORD_BOT_TOKEN
@@ -251,31 +307,33 @@ export async function onRequestPost({ request, env }) {
       env.DISCORD_BOT_TOKEN
     );
 
-    const botRoleIds = botMember.roles || [];
-
-    const botRoles = await discordRequest(
+    const guildRoles = await discordRequest(
       `/guilds/${guildId}/roles`,
       env.DISCORD_BOT_TOKEN
     );
 
-    const botPermissions = botRoles
-      .filter(role => botRoleIds.includes(role.id))
+    const botRoleIds = botMember.roles || [];
+
+    const botPermissions = guildRoles
+      .filter(role =>
+        role.id === guildId || botRoleIds.includes(role.id)
+      )
       .reduce(
-        (permissions, role) =>
-          permissions | BigInt(role.permissions || "0"),
+        (total, role) =>
+          total | BigInt(role.permissions || "0"),
         0n
       );
 
     const botIsAdmin = hasPermission(
       botPermissions,
-      ADMINISTRATOR
+      PERMISSIONS.ADMINISTRATOR
     );
 
     if (
       !botIsAdmin &&
       (
-        !hasPermission(botPermissions, MANAGE_CHANNELS) ||
-        !hasPermission(botPermissions, MANAGE_ROLES)
+        !hasPermission(botPermissions, PERMISSIONS.MANAGE_CHANNELS) ||
+        !hasPermission(botPermissions, PERMISSIONS.MANAGE_ROLES)
       )
     ) {
       return json({
@@ -284,38 +342,121 @@ export async function onRequestPost({ request, env }) {
       }, 403);
     }
 
-    // Confirmăm că serverul este cel verificat.
-    if (botGuild.id !== guildId) {
-      return json({
-        success: false,
-        error: "Verificarea serverului a eșuat."
-      }, 403);
+    // Citim elementele deja existente.
+    const existingChannels = await discordRequest(
+      `/guilds/${guildId}/channels`,
+      env.DISCORD_BOT_TOKEN
+    );
+
+    const existingRoles = await discordRequest(
+      `/guilds/${guildId}/roles`,
+      env.DISCORD_BOT_TOKEN
+    );
+
+    // Creăm categoriile și canalele lipsă.
+    for (const category of server.categories) {
+      let categoryObject = existingChannels.find(
+        item =>
+          item.type === 4 &&
+          item.name.toLowerCase() === category.name.trim().toLowerCase()
+      );
+
+      if (!categoryObject) {
+        categoryObject = await discordRequest(
+          `/guilds/${guildId}/channels`,
+          env.DISCORD_BOT_TOKEN,
+          "POST",
+          {
+            name: category.name.trim(),
+            type: 4
+          }
+        );
+
+        created.categories++;
+      }
+
+      for (const channel of category.channels) {
+        const channelType = channel.type === "voice" ? 2 : 0;
+
+        const alreadyExists = existingChannels.some(
+          item =>
+            item.parent_id === categoryObject.id &&
+            item.type === channelType &&
+            item.name.toLowerCase() === channel.name.trim().toLowerCase()
+        );
+
+        if (alreadyExists) continue;
+
+        await discordRequest(
+          `/guilds/${guildId}/channels`,
+          env.DISCORD_BOT_TOKEN,
+          "POST",
+          {
+            name: channel.name.trim(),
+            type: channelType,
+            parent_id: categoryObject.id
+          }
+        );
+
+        created.channels++;
+      }
     }
 
-    // Acest endpoint este pregătit pentru execuția structurii.
-    // Următoarea etapă va adăuga crearea efectivă a categoriilor,
-    // canalelor și rolurilor, cu progres și protecție la duplicate.
+    // Creăm rolurile lipsă.
+    // Rolurile noi primesc inițial permisiuni zero.
+    for (const role of server.roles) {
+      const alreadyExists = existingRoles.some(
+        item =>
+          item.name.toLowerCase() === role.name.trim().toLowerCase()
+      );
+
+      if (alreadyExists) continue;
+
+      await discordRequest(
+        `/guilds/${guildId}/roles`,
+        env.DISCORD_BOT_TOKEN,
+        "POST",
+        {
+          name: role.name.trim(),
+          color: colorToInteger(role.color),
+          permissions: "0",
+          hoist: false,
+          mentionable: false
+        }
+      );
+
+      created.roles++;
+    }
 
     return json({
       success: true,
-      verified: true,
-      message: "Serverul și permisiunile au fost verificate.",
-      guild_id: guildId,
-      guild_name: botGuild.name,
-      planned: {
-        categories: categories.length,
-        channels: totalChannels,
-        roles: server.roles.length
+      message: "Structura Discord a fost creată cu succes!",
+      guild: {
+        id: botGuild.id,
+        name: botGuild.name
+      },
+      created,
+      skippedDuplicates: true,
+      summary: {
+        requestedCategories: server.categories.length,
+        requestedChannels: totalChannels,
+        requestedRoles: server.roles.length
       }
     });
 
   } catch (error) {
-    console.error("ROCORD BUILD SERVER:", error);
+    console.error("ROCORD BUILD ERROR:", error);
 
     return json({
       success: false,
-      error: "A apărut o eroare la verificarea serverului."
+      partial: (
+        created.categories +
+        created.channels +
+        created.roles
+      ) > 0,
+      error: error.message || "Eroare la construirea serverului.",
+      created
     }, 500);
   }
-        }
-      
+      }
+        

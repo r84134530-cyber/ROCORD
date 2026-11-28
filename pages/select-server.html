@@ -1,0 +1,94 @@
+
+<!DOCTYPE html>
+<html lang="ro">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#080b14">
+  <title>Selectează serverul | ROCORD</title>
+
+  <link rel="stylesheet" href="../css/style.css">
+  <link rel="stylesheet" href="../css/select-server.css">
+
+  <script src="../js/select-server.js" defer></script>
+</head>
+<body>
+
+  <div class="select-page">
+
+    <header class="select-header">
+      <a href="../index.html" class="brand">
+        <span class="brand-icon">R</span>
+        <span>ROCORD</span>
+      </a>
+
+      <a href="../index.html" class="back-link">
+        ← Dashboard
+      </a>
+    </header>
+
+    <main class="select-main">
+
+      <div class="select-heading">
+        <span class="eyebrow">DISCORD SERVER BUILDER</span>
+
+        <h1>Alege serverul tău<span>.</span></h1>
+
+        <p>
+          Selectează comunitatea Discord în care vrei
+          să construiești noul server.
+        </p>
+      </div>
+
+      <section class="server-toolbar">
+        <div class="search-box">
+          <span>⌕</span>
+          <input
+            type="search"
+            id="serverSearch"
+            placeholder="Caută un server..."
+            autocomplete="off"
+          >
+        </div>
+
+        <div class="server-count" id="serverCount">
+          Se încarcă serverele...
+        </div>
+      </section>
+
+      <div id="serverStatus" class="server-status" role="status">
+        <span class="loading-spinner"></span>
+        Se verifică serverele Discord...
+      </div>
+
+      <section
+        id="serverGrid"
+        class="server-grid"
+        aria-label="Serverele Discord disponibile"
+      ></section>
+
+      <div id="emptyState" class="empty-state" hidden>
+        <div class="empty-icon">⌕</div>
+        <h2>Nu am găsit servere</h2>
+        <p>Încearcă alt nume sau verifică accesul contului Discord.</p>
+      </div>
+
+      <div class="security-note">
+        <span>🔒</span>
+        <p>
+          ROCORD verifică permisiunile contului tău și
+          accesul botului înainte de construirea serverului.
+        </p>
+      </div>
+
+    </main>
+
+    <footer class="select-footer">
+      <span>© 2026 ROCORD</span>
+      <span>Discord Toolkit</span>
+    </footer>
+
+  </div>
+
+</body>
+</html>

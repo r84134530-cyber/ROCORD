@@ -1,4 +1,69 @@
 
+async function callGemini(model, instructions, apiKey) {
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 18000);
+
+  try {
+    const response = await fetch(
+      `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "x-goog-api-key": apiKey
+        },
+        body: JSON.stringify({
+          contents: [
+            {
+              parts: [{ text: instructions }]
+            }
+          ],
+          generationConfig: {
+            responseMimeType: "application/json",
+            temperature: 0.8,
+            maxOutputTokens: 4096
+          }
+        }),
+        signal: controller.signal
+      }
+    );
+
+    const raw = await response.text();
+
+    let data;
+
+    try {
+      data = JSON.parse(raw);
+    } catch {
+      throw new Error("Gemini returned an invalid response.");
+    }
+
+    return {
+      ok: response.ok,
+      status: response.status,
+      data
+    };
+
+  } catch (error) {
+    if (error.name === "AbortError") {
+      return {
+        ok: false,
+        status: 408,
+        error: "Request timed out."
+      };
+    }
+
+    return {
+      ok: false,
+      status: 502,
+      error: error.message
+    };
+
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+
 export async function onRequestPost({ request, env }) {
   try {
     if (!env.GEMINI_API_KEY) {
@@ -26,7 +91,9 @@ export async function onRequestPost({ request, env }) {
 
     if (prompt.length < 10 || prompt.length > 2000) {
       return Response.json(
-        { error: "Prompt must contain between 10 and 2000 characters." },
+        {
+          error: "Prompt must contain between 10 and 2000 characters."
+        },
         { status: 400 }
       );
     }
@@ -34,7 +101,7 @@ export async function onRequestPost({ request, env }) {
     const instructions = `
 You are ROCORD AI, a professional Discord server structure designer.
 
-Create an attractive, creative and realistic Discord server.
+Create a complete, attractive and creative Discord server structure.
 
 SERVER CONFIGURATION:
 Server type: ${type}
@@ -45,32 +112,37 @@ USER REQUEST:
 ${prompt}
 
 DESIGN STYLE:
+
 Use emojis and Unicode symbols creatively:
 ❖ ◈ ⌗ 〢 ┊ ・ ︱ 》 « » 『 』 「 」 ✦ ✧ ⋆ ╰ ╯
 
 DESIGN RULES:
+
 1. Every category must have an appropriate emoji or symbol.
 2. Every channel must have an appropriate emoji or symbol.
-3. Do not repeat the same emoji everywhere.
-4. Keep names readable and professional.
-5. Use consistent formatting.
-6. Match the user's requested language.
-7. Do not create empty categories.
-8. Create useful roles with different colors.
-9. Match the selected complexity.
-10. Create original names instead of blindly copying examples.
+3. Do not use the same emoji everywhere.
+4. Match emojis to the purpose of each channel.
+5. Keep names readable and professional.
+6. Use consistent formatting.
+7. Use the requested language.
+8. Create realistic categories and channels.
+9. Do not generate empty categories.
+10. Create useful roles.
+11. Use different valid HEX role colors.
+12. Match the selected complexity.
+13. Create original names.
+14. Avoid excessive decoration.
 
 CHANNEL TYPES:
 - text
 - voice
 - announcement
 
-ROLE COLORS:
-Use valid HEX colors, for example #5865F2.
+OUTPUT FORMAT:
 
-OUTPUT:
 Return ONLY valid JSON.
-No Markdown or explanations.
+Do not use Markdown.
+Do not add explanations outside JSON.
 
 Use exactly this structure:
 
@@ -103,94 +175,87 @@ Use exactly this structure:
     {
       "name": "👑 Founder",
       "color": "#E5B800",
-      "permissions": ["View Channels", "Send Messages"]
+      "permissions": [
+        "View Channels",
+        "Send Messages"
+      ]
     },
     {
       "name": "🛡️ Administrator",
       "color": "#E74C3C",
-      "permissions": ["View Channels", "Send Messages"]
+      "permissions": [
+        "View Channels",
+        "Send Messages"
+      ]
     },
     {
       "name": "👤 Member",
       "color": "#5865F2",
-      "permissions": ["View Channels", "Send Messages"]
+      "permissions": [
+        "View Channels",
+        "Send Messages"
+      ]
     }
   ]
 }
 `;
 
-    const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 25000);
+    const models = [
+      "gemini-3.8-flash",
+      "gemini-3.5-flash-lite"
+    ];
 
-    let response;
+    let result = null;
+    let usedModel = null;
+    let lastError = null;
 
-    try {
-      response = await fetch(
-        "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent",
-        {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            "x-goog-api-key": env.GEMINI_API_KEY
-          },
-          body: JSON.stringify({
-            contents: [
-              {
-                parts: [{ text: instructions }]
-              }
-            ],
-            generationConfig: {
-              responseMimeType: "application/json",
-              temperature: 0.8,
-              maxOutputTokens: 4096
-            }
-          }),
-          signal: controller.signal
-        }
+    for (let i = 0; i < models.length; i++) {
+      const model = models[i];
+
+      const attempt = await callGemini(
+        model,
+        instructions,
+        env.GEMINI_API_KEY
       );
-    } catch (error) {
-      if (error.name === "AbortError") {
-        return Response.json(
-          {
-            error: "Gemini is taking too long to respond. Please try again."
-          },
-          { status: 504 }
-        );
+
+      if (attempt.ok) {
+        result = attempt.data;
+        usedModel = model;
+        break;
       }
 
-      return Response.json(
-        {
-          error: "Could not connect to Gemini.",
-          details: error.message
-        },
-        { status: 502 }
-      );
-    } finally {
-      clearTimeout(timeout);
+      lastError = attempt;
+
+      const canFallback =
+        attempt.status === 503 ||
+        attempt.status === 429 ||
+        attempt.status === 408 ||
+        attempt.status === 502;
+
+      if (!canFallback || i === models.length - 1) {
+        break;
+      }
     }
 
-    const responseText = await response.text();
+    if (!result) {
+      const status = lastError?.status || 502;
 
-    let result;
-
-    try {
-      result = JSON.parse(responseText);
-    } catch {
       return Response.json(
         {
-          error: "Gemini returned an invalid response."
+          error:
+            status === 503 || status === 429
+              ? "Both Gemini models are currently unavailable. Please try again later."
+              : status === 408
+                ? "Gemini took too long to respond. Please try again."
+                : "Gemini generation failed.",
+          details:
+            lastError?.data?.error?.message ||
+            lastError?.error ||
+            "Unknown Gemini error."
         },
-        { status: 502 }
-      );
-    }
-
-    if (!response.ok) {
-      return Response.json(
         {
-          error: "Gemini API request failed.",
-          details: result.error?.message || "Unknown API error"
-        },
-        { status: 502 }
+          status: status === 429 ? 429 : 502
+        }
       );
     }
 
@@ -235,10 +300,13 @@ Use exactly this structure:
       );
     }
 
-    if (server.categories.length > 30 || server.roles.length > 30) {
+    if (
+      server.categories.length > 30 ||
+      server.roles.length > 30
+    ) {
       return Response.json(
         {
-          error: "Generated structure is too large. Please try again."
+          error: "Generated structure is too large."
         },
         { status: 502 }
       );
@@ -246,7 +314,10 @@ Use exactly this structure:
 
     const totalChannels = server.categories.reduce(
       (total, category) =>
-        total + (Array.isArray(category.channels) ? category.channels.length : 0),
+        total +
+        (Array.isArray(category.channels)
+          ? category.channels.length
+          : 0),
       0
     );
 
@@ -261,7 +332,8 @@ Use exactly this structure:
 
     return Response.json({
       success: true,
-      server
+      server,
+      model: usedModel
     });
 
   } catch (error) {

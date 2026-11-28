@@ -168,8 +168,9 @@ export async function onRequestGet({ request, env }) {
       })),
       access_token: tokens.access_token,
       refresh_token: tokens.refresh_token,
-      expires_at: Date.now() + tokens.expires_in * 1000,
-      created_at: Date.now()
+    token_expires_at: Date.now() + tokens.expires_in * 1000,
+session_expires_at: Date.now() + 604800000,
+created_at: Date.now()
     };
 
     const encrypted = await encryptSession(

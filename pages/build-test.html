@@ -1,0 +1,142 @@
+
+<!DOCTYPE html>
+<html lang="ro">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ROCORD - Build API Test</title>
+  <link rel="stylesheet" href="../css/style.css">
+  <style>
+    body {
+      min-height: 100vh;
+      padding: 30px 16px;
+      background: #080b14;
+      color: #fff;
+      font-family: Arial, sans-serif;
+    }
+
+    .test-container {
+      max-width: 650px;
+      margin: 60px auto;
+      padding: 25px;
+      background: #111827;
+      border: 1px solid #29334b;
+      border-radius: 18px;
+    }
+
+    h1 { margin-bottom: 10px; }
+
+    .description {
+      color: #aab4ca;
+      line-height: 1.6;
+    }
+
+    button {
+      width: 100%;
+      padding: 15px;
+      margin-top: 22px;
+      border: 0;
+      border-radius: 10px;
+      background: linear-gradient(90deg, #7655ef, #a34ce8);
+      color: white;
+      font-size: 15px;
+      font-weight: bold;
+      cursor: pointer;
+    }
+
+    pre {
+      display: none;
+      margin-top: 20px;
+      padding: 16px;
+      overflow-x: auto;
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+      background: #080b14;
+      border: 1px solid #29334b;
+      border-radius: 10px;
+      color: #c5b5ff;
+    }
+
+    .status {
+      margin-top: 18px;
+      color: #aab4ca;
+    }
+  </style>
+</head>
+<body>
+
+  <main class="test-container">
+    <h1>🛠️ ROCORD Build API Test</h1>
+
+    <p class="description">
+      Această pagină verifică dacă backend-ul ROCORD
+      răspunde corect la o cerere POST.
+      Nu creează și nu modifică nimic pe serverul Discord.
+    </p>
+
+    <button id="testButton">
+      TESTEAZĂ BACKEND-UL
+    </button>
+
+    <p class="status" id="status">
+      Așteaptă testarea...
+    </p>
+
+    <pre id="result"></pre>
+  </main>
+
+  <script>
+    const button = document.getElementById("testButton");
+    const status = document.getElementById("status");
+    const result = document.getElementById("result");
+
+    button.addEventListener("click", async () => {
+      button.disabled = true;
+      button.textContent = "SE TESTEAZĂ...";
+      status.textContent = "Se trimite cererea către ROCORD...";
+      result.style.display = "none";
+
+      try {
+        const response = await fetch("/api/build-server", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json"
+          },
+          credentials: "same-origin",
+          body: JSON.stringify({})
+        });
+
+        const text = await response.text();
+
+        let data;
+
+        try {
+          data = JSON.parse(text);
+        } catch {
+          throw new Error(
+            "Backend-ul nu a returnat JSON. Răspuns: " +
+            text.slice(0, 300)
+          );
+        }
+
+        status.textContent =
+          "Răspuns HTTP: " + response.status;
+
+        result.textContent =
+          JSON.stringify(data, null, 2);
+
+        result.style.display = "block";
+
+      } catch (error) {
+        status.textContent = "Test eșuat!";
+        result.textContent = error.message;
+        result.style.display = "block";
+      }
+
+      button.disabled = false;
+      button.textContent = "TESTEAZĂ DIN NOU";
+    });
+  </script>
+
+</body>
+</html>

@@ -1,0 +1,20 @@
+
+const themeToggle = document.getElementById("themeToggle");
+
+function setTheme(theme) {
+  document.body.classList.toggle("light", theme === "light");
+  localStorage.setItem("rocord-theme", theme);
+}
+
+const savedTheme = localStorage.getItem("rocord-theme");
+
+if (savedTheme) {
+  setTheme(savedTheme);
+}
+
+if (themeToggle) {
+  themeToggle.addEventListener("click", () => {
+    const isLight = document.body.classList.contains("light");
+    setTheme(isLight ? "dark" : "light");
+  });
+}

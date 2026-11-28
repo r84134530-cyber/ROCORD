@@ -8,7 +8,16 @@ export async function onRequestPost({ request, env }) {
       );
     }
 
-    const body = await request.json();
+    let body;
+
+    try {
+      body = await request.json();
+    } catch {
+      return Response.json(
+        { error: "Invalid request JSON." },
+        { status: 400 }
+      );
+    }
 
     const prompt = String(body.prompt || "").trim();
     const type = String(body.type || "custom").slice(0, 40);
@@ -25,7 +34,7 @@ export async function onRequestPost({ request, env }) {
     const instructions = `
 You are ROCORD AI, a professional Discord server structure designer.
 
-Your task is to generate a complete, attractive and creative Discord server structure.
+Create an attractive, creative and realistic Discord server.
 
 SERVER CONFIGURATION:
 Server type: ${type}
@@ -36,56 +45,20 @@ USER REQUEST:
 ${prompt}
 
 DESIGN STYLE:
-
-Create a visually attractive Discord server using emojis and Unicode symbols.
-
-Use these symbols creatively:
+Use emojis and Unicode symbols creatively:
 ❖ ◈ ⌗ 〢 ┊ ・ ︱ 》 « » 『 』 「 」 ✦ ✧ ⋆ ╰ ╯
 
-Use emojis according to the purpose of each channel.
-
-CATEGORY EXAMPLES:
-📌・INFORMAȚII
-❖ COMMUNITY
-🎮・GAMING
-🚔・DEPARTAMENTE
-💼・MANAGEMENT
-🛡️・STAFF
-🔊・VOICE CHANNELS
-📂・RESURSE
-
-CHANNEL EXAMPLES:
-📢・anunțuri
-📜・regulament
-💬・discuții
-📸・media
-🎮・gaming
-🔒・staff-chat
-📋・staff-logs
-🎫・support
-🔊・General Voice
-🎙️・Meeting Room
-❖・general
-◈・informații
-〢・comenzi
-
-IMPORTANT DESIGN RULES:
-
-1. Every category must have an appropriate emoji or decorative symbol.
-2. Every channel should have an appropriate emoji or symbol.
-3. Do not use the same emoji for every channel.
-4. Match emojis to the actual purpose of each channel.
-5. Use decorative Unicode symbols naturally.
-6. Keep names readable and professional.
-7. Avoid excessive decoration.
-8. Use consistent formatting throughout the server.
-9. Use the requested language.
-10. Create realistic categories and channels based on the user's description.
-11. Do not generate empty categories.
-12. Create useful roles with appropriate permissions.
-13. Use different role colors.
-14. Make the structure detailed according to the selected complexity.
-15. Do not blindly copy the examples. Create original names based on the user's request.
+DESIGN RULES:
+1. Every category must have an appropriate emoji or symbol.
+2. Every channel must have an appropriate emoji or symbol.
+3. Do not repeat the same emoji everywhere.
+4. Keep names readable and professional.
+5. Use consistent formatting.
+6. Match the user's requested language.
+7. Do not create empty categories.
+8. Create useful roles with different colors.
+9. Match the selected complexity.
+10. Create original names instead of blindly copying examples.
 
 CHANNEL TYPES:
 - text
@@ -95,11 +68,9 @@ CHANNEL TYPES:
 ROLE COLORS:
 Use valid HEX colors, for example #5865F2.
 
-OUTPUT FORMAT:
-
+OUTPUT:
 Return ONLY valid JSON.
-Do not use Markdown.
-Do not add explanations outside JSON.
+No Markdown or explanations.
 
 Use exactly this structure:
 
@@ -132,55 +103,86 @@ Use exactly this structure:
     {
       "name": "👑 Founder",
       "color": "#E5B800",
-      "permissions": [
-        "View Channels",
-        "Send Messages",
-        "Manage Channels"
-      ]
+      "permissions": ["View Channels", "Send Messages"]
     },
     {
       "name": "🛡️ Administrator",
       "color": "#E74C3C",
-      "permissions": [
-        "View Channels",
-        "Send Messages"
-      ]
+      "permissions": ["View Channels", "Send Messages"]
     },
     {
       "name": "👤 Member",
       "color": "#5865F2",
-      "permissions": [
-        "View Channels",
-        "Send Messages"
-      ]
+      "permissions": ["View Channels", "Send Messages"]
     }
   ]
 }
 `;
 
-    const response = await fetch(
-      "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent",
-      {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-          "x-goog-api-key": env.GEMINI_API_KEY
-        },
-        body: JSON.stringify({
-          contents: [
-            {
-              parts: [{ text: instructions }]
-            }
-          ],
-          generationConfig: {
-            responseMimeType: "application/json",
-            temperature: 0.9
-          }
-        })
-      }
-    );
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 25000);
 
-    const result = await response.json();
+    let response;
+
+    try {
+      response = await fetch(
+        "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent",
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            "x-goog-api-key": env.GEMINI_API_KEY
+          },
+          body: JSON.stringify({
+            contents: [
+              {
+                parts: [{ text: instructions }]
+              }
+            ],
+            generationConfig: {
+              responseMimeType: "application/json",
+              temperature: 0.8,
+              maxOutputTokens: 4096
+            }
+          }),
+          signal: controller.signal
+        }
+      );
+    } catch (error) {
+      if (error.name === "AbortError") {
+        return Response.json(
+          {
+            error: "Gemini is taking too long to respond. Please try again."
+          },
+          { status: 504 }
+        );
+      }
+
+      return Response.json(
+        {
+          error: "Could not connect to Gemini.",
+          details: error.message
+        },
+        { status: 502 }
+      );
+    } finally {
+      clearTimeout(timeout);
+    }
+
+    const responseText = await response.text();
+
+    let result;
+
+    try {
+      result = JSON.parse(responseText);
+    } catch {
+      return Response.json(
+        {
+          error: "Gemini returned an invalid response."
+        },
+        { status: 502 }
+      );
+    }
 
     if (!response.ok) {
       return Response.json(
@@ -195,23 +197,66 @@ Use exactly this structure:
     const generatedText =
       result.candidates?.[0]?.content?.parts
         ?.map(part => part.text || "")
-        .join("");
+        .join("")
+        .trim();
 
     if (!generatedText) {
       return Response.json(
-        { error: "Gemini returned an empty response." },
+        {
+          error: "Gemini returned an empty response. Please try again."
+        },
         { status: 502 }
       );
     }
 
-    const server = JSON.parse(generatedText);
+    let server;
+
+    try {
+      server = JSON.parse(generatedText);
+    } catch {
+      return Response.json(
+        {
+          error: "Gemini generated invalid JSON. Please try again."
+        },
+        { status: 502 }
+      );
+    }
 
     if (
       typeof server.name !== "string" ||
       !Array.isArray(server.categories) ||
       !Array.isArray(server.roles)
     ) {
-      throw new Error("Invalid server structure.");
+      return Response.json(
+        {
+          error: "Gemini returned an incomplete server structure."
+        },
+        { status: 502 }
+      );
+    }
+
+    if (server.categories.length > 30 || server.roles.length > 30) {
+      return Response.json(
+        {
+          error: "Generated structure is too large. Please try again."
+        },
+        { status: 502 }
+      );
+    }
+
+    const totalChannels = server.categories.reduce(
+      (total, category) =>
+        total + (Array.isArray(category.channels) ? category.channels.length : 0),
+      0
+    );
+
+    if (totalChannels > 100) {
+      return Response.json(
+        {
+          error: "Generated structure contains too many channels."
+        },
+        { status: 502 }
+      );
     }
 
     return Response.json({

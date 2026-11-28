@@ -1,5 +1,20 @@
 
 document.addEventListener("DOMContentLoaded", () => {
+
+  // ==========================================
+  // 1. VERIFICARE OBLIGATORIE SERVER DISCORD
+  // ==========================================
+
+  const selectedGuild = sessionStorage.getItem("rocord_selected_guild");
+
+  if (!selectedGuild || !/^\d{17,20}$/.test(selectedGuild)) {
+    sessionStorage.removeItem("rocord_selected_guild");
+    sessionStorage.removeItem("rocord_selected_guild_name");
+
+    window.location.replace("/pages/select-server.html");
+    return;
+  }
+
   const $ = id => document.getElementById(id);
 
   const prompt = $("serverPrompt");
@@ -16,6 +31,10 @@ document.addEventListener("DOMContentLoaded", () => {
   let isGenerating = false;
   let isBuilding = false;
 
+  // ==========================================
+  // 2. FUNCȚII GENERALE
+  // ==========================================
+
   function clone(value) {
     return JSON.parse(JSON.stringify(value));
   }
@@ -25,13 +44,13 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   function getSelectedGuild() {
-    const params = new URLSearchParams(window.location.search);
+    const guildId = sessionStorage.getItem("rocord_selected_guild");
 
-    return (
-      sessionStorage.getItem("rocord_selected_guild") ||
-      params.get("guild_id") ||
-      ""
-    );
+    if (!guildId || !/^\d{17,20}$/.test(guildId)) {
+      return "";
+    }
+
+    return guildId;
   }
 
   function normalizeServer(data) {
@@ -54,9 +73,10 @@ document.addEventListener("DOMContentLoaded", () => {
       categories: data.categories.slice(0, 30).map(category => ({
         name: String(category.name || "NEW CATEGORY").slice(0, 100),
 
-        channels: (Array.isArray(category.channels)
-          ? category.channels
-          : []
+        channels: (
+          Array.isArray(category.channels)
+            ? category.channels
+            : []
         ).slice(0, 50).map(channel => {
           if (typeof channel === "string") {
             return {
@@ -100,6 +120,10 @@ document.addEventListener("DOMContentLoaded", () => {
     };
   }
 
+  // ==========================================
+  // 3. PROMPT COUNTER
+  // ==========================================
+
   $("promptCounter").textContent = "0 / 2000 characters";
 
   prompt.addEventListener("input", () => {
@@ -113,6 +137,10 @@ document.addEventListener("DOMContentLoaded", () => {
     showMessage("Prompt cleared.");
   });
 
+  // ==========================================
+  // 4. SELECTARE TIP SERVER
+  // ==========================================
+
   document.querySelectorAll(".type-card").forEach(button => {
     button.addEventListener("click", () => {
       selectedType = button.dataset.type;
@@ -122,6 +150,10 @@ document.addEventListener("DOMContentLoaded", () => {
       });
     });
   });
+
+  // ==========================================
+  // 5. GENERARE AI
+  // ==========================================
 
   async function generateWithAI() {
     if (isGenerating || isBuilding) return;
@@ -162,15 +194,15 @@ document.addEventListener("DOMContentLoaded", () => {
 
       const responseText = await response.text();
 
-let result;
+      let result;
 
-try {
-  result = JSON.parse(responseText);
-} catch {
-  throw new Error(
-    `Server response is not JSON. HTTP ${response.status}. Response: ${responseText.slice(0, 250)}`
-  );
-}
+      try {
+        result = JSON.parse(responseText);
+      } catch {
+        throw new Error(
+          `Server response is not JSON. HTTP ${response.status}. Response: ${responseText.slice(0, 250)}`
+        );
+      }
 
       if (!response.ok || !result.success) {
         throw new Error(
@@ -197,6 +229,10 @@ try {
       generate.textContent = "GENERATE SERVER";
     }
   }
+
+  // ==========================================
+  // 6. AFIȘARE CATEGORII ȘI CANALE
+  // ==========================================
 
   function renderTree() {
     tree.replaceChildren();
@@ -304,6 +340,10 @@ try {
     });
   }
 
+  // ==========================================
+  // 7. AFIȘARE ROLURI
+  // ==========================================
+
   function renderRoles() {
     rolesList.replaceChildren();
 
@@ -355,6 +395,10 @@ try {
     });
   }
 
+  // ==========================================
+  // 8. CONSTRUIRE SERVER DISCORD
+  // ==========================================
+
   async function buildDiscordServer() {
     if (isBuilding || isGenerating) return;
 
@@ -365,8 +409,11 @@ try {
 
     const guildId = getSelectedGuild();
 
-    if (!guildId || !/^\d{17,20}$/.test(guildId)) {
-      showMessage("No valid Discord server selected. Select a server first.");
+    if (!guildId) {
+      sessionStorage.removeItem("rocord_selected_guild");
+      sessionStorage.removeItem("rocord_selected_guild_name");
+
+      window.location.replace("/pages/select-server.html");
       return;
     }
 
@@ -399,7 +446,6 @@ try {
     );
 
     try {
-      // Announcement channels are currently created as regular text channels.
       const payload = {
         guild_id: guildId,
 
@@ -439,15 +485,15 @@ try {
 
       const responseText = await response.text();
 
-let result;
+      let result;
 
-try {
-  result = JSON.parse(responseText);
-} catch {
-  throw new Error(
-    `Server response is not JSON. HTTP ${response.status}. Response: ${responseText.slice(0, 250)}`
-  );
-}
+      try {
+        result = JSON.parse(responseText);
+      } catch {
+        throw new Error(
+          `Server response is not JSON. HTTP ${response.status}. Response: ${responseText.slice(0, 250)}`
+        );
+      }
 
       if (!response.ok || !result.success) {
         if (result.partial) {
@@ -491,6 +537,10 @@ try {
       buildButton.textContent = "BUILD MY SERVER";
     }
   }
+
+  // ==========================================
+  // 9. BUTOANE SUPLIMENTARE
+  // ==========================================
 
   generate.addEventListener("click", generateWithAI);
 
@@ -553,5 +603,6 @@ try {
   });
 
   buildButton.addEventListener("click", buildDiscordServer);
+
 });
                               

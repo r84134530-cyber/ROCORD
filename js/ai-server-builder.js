@@ -11,73 +11,88 @@ document.addEventListener("DOMContentLoaded", () => {
 
   let selectedType = "gaming";
   let server = null;
+  let originalServer = null;
+  let isGenerating = false;
 
-  const examples = {
-    gaming: {
-      categories: [
-        { name: "📌 INFORMATION", channels: ["📢・announcements", "📜・rules", "🎭・roles"] },
-        { name: "💬 COMMUNITY", channels: ["💬・general", "📸・media", "🤖・bot-commands"] },
-        { name: "🎮 GAMING", channels: ["🎮・looking-for-group", "🏆・highlights"] },
-        { name: "🔊 VOICE CHANNELS", channels: ["🔊・General Voice", "🎮・Gaming Room"] },
-        { name: "🛡️ STAFF", channels: ["🔒・staff-chat", "📋・staff-logs"] }
-      ],
-      roles: ["👑 Owner", "🛡️ Administrator", "🔧 Moderator", "⭐ VIP", "👤 Member"]
-    },
-    community: {
-      categories: [
-        { name: "📌 INFORMATION", channels: ["📢・announcements", "📜・rules"] },
-        { name: "🌐 COMMUNITY", channels: ["💬・general", "👋・introductions", "📸・media"] },
-        { name: "🔊 VOICE", channels: ["🔊・General", "🎵・Music"] },
-        { name: "🛡️ STAFF", channels: ["🔒・staff-chat"] }
-      ],
-      roles: ["👑 Owner", "🛡️ Admin", "🔧 Moderator", "👤 Member"]
-    },
-    roleplay: {
-      categories: [
-        { name: "📌 INFORMAȚII", channels: ["📢・anunțuri", "📜・regulament", "📋・informații"] },
-        { name: "🏙️ COMUNITATE", channels: ["💬・discuții", "📸・poze", "🤝・parteneriate"] },
-        { name: "🚔 ROLEPLAY", channels: ["📝・cereri", "📁・documente", "📢・ședințe"] },
-        { name: "🔊 VOICE", channels: ["🔊・General", "🎙️・Ședințe"] },
-        { name: "🛡️ STAFF", channels: ["🔒・staff-chat", "📋・staff-logs"] }
-      ],
-      roles: ["👑 Fondator", "🛡️ Administrator", "🔧 Moderator", "🚔 Membru", "👤 Vizitator"]
-    },
-    business: {
-      categories: [
-        { name: "📌 COMPANY", channels: ["📢・announcements", "📜・policies"] },
-        { name: "💼 WORKSPACE", channels: ["💬・general", "📊・projects", "📁・resources"] },
-        { name: "🔊 MEETINGS", channels: ["🎙️・Meetings", "🔊・Team Voice"] },
-        { name: "🔒 MANAGEMENT", channels: ["🔒・management", "📋・reports"] }
-      ],
-      roles: ["👑 CEO", "💼 Manager", "🛠️ Team Lead", "👤 Employee"]
-    },
-    support: {
-      categories: [
-        { name: "📌 INFORMATION", channels: ["📢・announcements", "📜・rules", "❓・faq"] },
-        { name: "🎫 SUPPORT", channels: ["🎫・create-ticket", "💬・general-support"] },
-        { name: "🔊 VOICE SUPPORT", channels: ["🔊・Support Room"] },
-        { name: "🛡️ STAFF", channels: ["🔒・staff-chat", "📋・ticket-logs"] }
-      ],
-      roles: ["👑 Owner", "🛡️ Administrator", "🎫 Support Team", "👤 Member"]
-    },
-    custom: {
-      categories: [
-        { name: "📌 INFORMATION", channels: ["📢・announcements", "📜・rules"] },
-        { name: "💬 COMMUNITY", channels: ["💬・general"] },
-        { name: "🛡️ STAFF", channels: ["🔒・staff-chat"] }
-      ],
-      roles: ["👑 Owner", "🛡️ Administrator", "👤 Member"]
-    }
-  };
+  function clone(value) {
+    return JSON.parse(JSON.stringify(value));
+  }
 
   function showMessage(text) {
     message.textContent = text;
   }
 
+  function normalizeServer(data) {
+    if (
+      !data ||
+      typeof data.name !== "string" ||
+      !Array.isArray(data.categories) ||
+      !Array.isArray(data.roles)
+    ) {
+      throw new Error("Gemini returned an invalid server structure.");
+    }
+
+    return {
+      name: data.name.slice(0, 100),
+      description: String(data.description || ""),
+      language: $("serverLanguage").value,
+      complexity: $("serverComplexity").value,
+      prompt: prompt.value.trim(),
+
+      categories: data.categories.slice(0, 30).map(category => ({
+        name: String(category.name || "NEW CATEGORY").slice(0, 100),
+
+        channels: (Array.isArray(category.channels)
+          ? category.channels
+          : []
+        ).slice(0, 50).map(channel => {
+          if (typeof channel === "string") {
+            return {
+              name: channel.slice(0, 100),
+              type: "text",
+              description: ""
+            };
+          }
+
+          const allowedTypes = ["text", "voice", "announcement"];
+
+          return {
+            name: String(channel.name || "new-channel").slice(0, 100),
+            type: allowedTypes.includes(channel.type)
+              ? channel.type
+              : "text",
+            description: String(channel.description || "").slice(0, 300)
+          };
+        })
+      })),
+
+      roles: data.roles.slice(0, 50).map(role => {
+        if (typeof role === "string") {
+          return {
+            name: role.slice(0, 100),
+            color: "#5865F2",
+            permissions: []
+          };
+        }
+
+        return {
+          name: String(role.name || "New Role").slice(0, 100),
+          color: /^#[0-9A-Fa-f]{6}$/.test(role.color)
+            ? role.color
+            : "#5865F2",
+          permissions: Array.isArray(role.permissions)
+            ? role.permissions.slice(0, 30).map(p => String(p).slice(0, 100))
+            : []
+        };
+      })
+    };
+  }
+
   $("promptCounter").textContent = "0 / 2000 characters";
 
   prompt.addEventListener("input", () => {
-    $("promptCounter").textContent = `${prompt.value.length} / 2000 characters`;
+    $("promptCounter").textContent =
+      `${prompt.value.length} / 2000 characters`;
   });
 
   $("clearPrompt").addEventListener("click", () => {
@@ -96,17 +111,66 @@ document.addEventListener("DOMContentLoaded", () => {
     });
   });
 
-  function createServer() {
-    const template = examples[selectedType];
+  async function generateWithAI() {
+    if (isGenerating) return;
 
-    return {
-      name: selectedType.toUpperCase() + " SERVER",
-      language: $("serverLanguage").value,
-      complexity: $("serverComplexity").value,
-      prompt: prompt.value.trim(),
-      categories: JSON.parse(JSON.stringify(template.categories)),
-      roles: [...template.roles]
-    };
+    const userPrompt = prompt.value.trim();
+
+    if (userPrompt.length < 10) {
+      showMessage("Describe your server using at least 10 characters.");
+      prompt.focus();
+      return;
+    }
+
+    if (userPrompt.length > 2000) {
+      showMessage("Your prompt is too long.");
+      return;
+    }
+
+    isGenerating = true;
+    generate.disabled = true;
+    generate.textContent = "GENERATING...";
+    showMessage("ROCORD AI is designing your Discord server. Please wait...");
+
+    try {
+      const response = await fetch("/api/ai-generate", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify({
+          prompt: userPrompt,
+          type: selectedType,
+          language: $("serverLanguage").value,
+          complexity: $("serverComplexity").value
+        })
+      });
+
+      const result = await response.json();
+
+      if (!response.ok || !result.success) {
+        throw new Error(
+          result.details || result.error || "AI generation failed."
+        );
+      }
+
+      server = normalizeServer(result.server);
+      originalServer = clone(server);
+
+      renderPreview();
+      showMessage("Your server structure was successfully generated by ROCORD AI!");
+
+    } catch (error) {
+      console.error("ROCORD AI error:", error);
+
+      showMessage(
+        "Generation failed: " + error.message
+      );
+    } finally {
+      isGenerating = false;
+      generate.disabled = false;
+      generate.textContent = "GENERATE SERVER";
+    }
   }
 
   function renderTree() {
@@ -122,6 +186,7 @@ document.addEventListener("DOMContentLoaded", () => {
       const name = document.createElement("input");
       name.value = category.name;
       name.setAttribute("aria-label", "Category name");
+
       name.addEventListener("input", () => {
         category.name = name.value;
       });
@@ -130,6 +195,7 @@ document.addEventListener("DOMContentLoaded", () => {
       remove.className = "small-delete";
       remove.textContent = "×";
       remove.type = "button";
+
       remove.addEventListener("click", () => {
         server.categories.splice(index, 1);
         renderTree();
@@ -145,25 +211,51 @@ document.addEventListener("DOMContentLoaded", () => {
         row.className = "channel-row";
 
         const icon = document.createElement("span");
-        icon.textContent = "#";
+        icon.textContent =
+          channel.type === "voice" ? "🔊" :
+          channel.type === "announcement" ? "📢" : "#";
 
         const input = document.createElement("input");
-        input.value = channel;
+        input.value = channel.name;
         input.setAttribute("aria-label", "Channel name");
+
         input.addEventListener("input", () => {
-          category.channels[channelIndex] = input.value;
+          channel.name = input.value;
+        });
+
+        const type = document.createElement("select");
+
+        [
+          ["text", "Text"],
+          ["voice", "Voice"],
+          ["announcement", "Announcement"]
+        ].forEach(([value, label]) => {
+          const option = document.createElement("option");
+          option.value = value;
+          option.textContent = label;
+          type.append(option);
+        });
+
+        type.value = channel.type;
+
+        type.addEventListener("change", () => {
+          channel.type = type.value;
+          icon.textContent =
+            channel.type === "voice" ? "🔊" :
+            channel.type === "announcement" ? "📢" : "#";
         });
 
         const deleteButton = document.createElement("button");
         deleteButton.className = "small-delete";
         deleteButton.textContent = "×";
         deleteButton.type = "button";
+
         deleteButton.addEventListener("click", () => {
           category.channels.splice(channelIndex, 1);
           renderTree();
         });
 
-        row.append(icon, input, deleteButton);
+        row.append(icon, input, type, deleteButton);
         channels.append(row);
       });
 
@@ -171,8 +263,14 @@ document.addEventListener("DOMContentLoaded", () => {
       addChannel.className = "add-channel";
       addChannel.textContent = "+ Add channel";
       addChannel.type = "button";
+
       addChannel.addEventListener("click", () => {
-        category.channels.push("new-channel");
+        category.channels.push({
+          name: "new-channel",
+          type: "text",
+          description: ""
+        });
+
         renderTree();
       });
 
@@ -188,23 +286,34 @@ document.addEventListener("DOMContentLoaded", () => {
       const row = document.createElement("div");
       row.className = "role-row";
 
+      const color = document.createElement("input");
+      color.type = "color";
+      color.value = role.color || "#5865F2";
+      color.setAttribute("aria-label", "Role color");
+
+      color.addEventListener("input", () => {
+        role.color = color.value;
+      });
+
       const input = document.createElement("input");
-      input.value = role;
+      input.value = role.name;
       input.setAttribute("aria-label", "Role name");
+
       input.addEventListener("input", () => {
-        server.roles[index] = input.value;
+        role.name = input.value;
       });
 
       const remove = document.createElement("button");
       remove.className = "small-delete";
       remove.textContent = "×";
       remove.type = "button";
+
       remove.addEventListener("click", () => {
         server.roles.splice(index, 1);
         renderRoles();
       });
 
-      row.append(input, remove);
+      row.append(color, input, remove);
       rolesList.append(row);
     });
   }
@@ -212,47 +321,49 @@ document.addEventListener("DOMContentLoaded", () => {
   function renderPreview() {
     renderTree();
     renderRoles();
+
     preview.hidden = false;
-    preview.scrollIntoView({ behavior: "smooth", block: "start" });
+    preview.scrollIntoView({
+      behavior: "smooth",
+      block: "start"
+    });
   }
 
-  generate.addEventListener("click", () => {
-    if (prompt.value.trim().length < 10) {
-      showMessage("Please describe your server in at least 10 characters.");
-      prompt.focus();
-      return;
-    }
-
-    if (prompt.value.length > 2000) {
-      showMessage("Your prompt is too long.");
-      return;
-    }
-
-    server = createServer();
-    renderPreview();
-    showMessage("Demo structure generated. Real AI generation will be connected in the next stage.");
-  });
+  generate.addEventListener("click", generateWithAI);
 
   $("addCategory").addEventListener("click", () => {
     if (!server) return;
+
     server.categories.push({
       name: "NEW CATEGORY",
-      channels: ["new-channel"]
+      channels: [{
+        name: "new-channel",
+        type: "text",
+        description: ""
+      }]
     });
+
     renderTree();
   });
 
   $("addRole").addEventListener("click", () => {
     if (!server) return;
-    server.roles.push("New Role");
+
+    server.roles.push({
+      name: "New Role",
+      color: "#5865F2",
+      permissions: []
+    });
+
     renderRoles();
   });
 
   $("resetPreview").addEventListener("click", () => {
-    if (!server) return;
-    server = createServer();
+    if (!originalServer) return;
+
+    server = clone(originalServer);
     renderPreview();
-    showMessage("Preview reset.");
+    showMessage("Preview restored to the original AI-generated structure.");
   });
 
   $("downloadStructure").addEventListener("click", () => {
@@ -265,15 +376,19 @@ document.addEventListener("DOMContentLoaded", () => {
 
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
+
     link.href = url;
     link.download = "rocord-server-structure.json";
     link.click();
+
     URL.revokeObjectURL(url);
     showMessage("JSON structure downloaded.");
   });
 
   $("buildServer").addEventListener("click", () => {
-    showMessage("Real Discord building is not connected yet. We will implement secure bot authorization and server-side execution in the next stage.");
+    showMessage(
+      "AI generation works! Actual Discord server creation will be connected in a separate stage using secure Discord authorization."
+    );
   });
 });
-                          
+          

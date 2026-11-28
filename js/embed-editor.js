@@ -1,231 +1,274 @@
 
-const ids = [
-  "author", "authorUrl", "authorIcon", "title", "titleUrl",
-  "description", "thumbnail", "image", "footer", "footerIcon"
-];
+const webhookInput = document.getElementById("webhookUrl");
+const contentInput = document.getElementById("messageContent");
+const embedsContainer = document.getElementById("embedsContainer");
+const previewContent = document.getElementById("previewContent");
+const previewEmbeds = document.getElementById("previewEmbeds");
+const jsonOutput = document.getElementById("jsonOutput");
+const sendStatus = document.getElementById("sendStatus");
 
-const get = id => document.getElementById(id);
+let embeds = [];
+let nextId = 1;
 
-let fields = [];
-
-function safeUrl(value) {
-  if (!value) return null;
-  try {
-    const url = new URL(value);
-    return ["https:", "http:"].includes(url.protocol) ? url.href : null;
-  } catch {
-    return null;
-  }
-}
-
-function updateEditor() {
-  const color = get("color").value;
-  get("hexColor").value = color;
-
-  const data = {
-    title: get("title").value,
-    description: get("description").value,
-    color: parseInt(color.slice(1), 16)
-  };
-
-  const author = get("author").value;
-  const authorUrl = safeUrl(get("authorUrl").value);
-  const authorIcon = safeUrl(get("authorIcon").value);
-
-  if (author) {
-    data.author = { name: author };
-    if (authorUrl) data.author.url = authorUrl;
-    if (authorIcon) data.author.icon_url = authorIcon;
+function createEmbed() {
+  if (embeds.length >= 10) {
+    sendStatus.textContent = "Discord permite maximum 10 embeds într-un mesaj.";
+    return;
   }
 
-  const titleUrl = safeUrl(get("titleUrl").value);
-  if (titleUrl && data.title) data.url = titleUrl;
+  const id = nextId++;
 
-  const thumbnail = safeUrl(get("thumbnail").value);
-  if (thumbnail) data.thumbnail = { url: thumbnail };
-
-  const image = safeUrl(get("image").value);
-  if (image) data.image = { url: image };
-
-  const footer = get("footer").value;
-  const footerIcon = safeUrl(get("footerIcon").value);
-
-  if (footer) {
-    data.footer = { text: footer };
-    if (footerIcon) data.footer.icon_url = footerIcon;
-  }
-
-  const validFields = fields
-    .filter(f => f.name.trim() || f.value.trim())
-    .map(f => ({
-      name: f.name,
-      value: f.value,
-      inline: f.inline
-    }))
-    .filter(f => f.name.trim() && f.value.trim());
-
-  if (validFields.length) data.fields = validFields;
-
-  if (get("timestamp").checked) {
-    data.timestamp = new Date().toISOString();
-  }
-
-  renderPreview(data, color);
-  get("jsonOutput").textContent = JSON.stringify(
-    { embeds: [data] }, null, 2
-  );
-}
-
-function renderPreview(data, color) {
-  get("embedPreview").style.borderLeftColor = color;
-
-  get("previewAuthor").textContent =
-    data.author?.name || "";
-
-  get("previewTitle").textContent = data.title || "";
-  get("previewDescription").textContent = data.description || "";
-
-  const thumb = get("previewThumbnail");
-  thumb.src = data.thumbnail?.url || "";
-  thumb.style.display = data.thumbnail ? "block" : "none";
-
-  const img = get("previewImage");
-  img.src = data.image?.url || "";
-  img.style.display = data.image ? "block" : "none";
-
-  get("previewFields").innerHTML = "";
-
-  (data.fields || []).forEach(field => {
-    const div = document.createElement("div");
-    div.className = "preview-field" + (field.inline ? "" : " full");
-
-    const strong = document.createElement("strong");
-    strong.textContent = field.name;
-
-    const span = document.createElement("span");
-    span.textContent = field.value;
-
-    div.append(strong, span);
-    get("previewFields").appendChild(div);
-  });
-
-  get("previewFooter").textContent =
-    (data.footer?.text || "") +
-    (data.timestamp ? " · " + new Date(data.timestamp).toLocaleString() : "");
-}
-
-function addField() {
-  const id = Date.now() + Math.random();
-
-  fields.push({
+  embeds.push({
     id,
-    name: "New field",
-    value: "Field value",
-    inline: false
+    title: "",
+    description: "",
+    color: "#7952e8",
+    url: "",
+    image: "",
+    thumbnail: "",
+    footer: ""
   });
 
-  renderFields();
-  updateEditor();
+  renderEditors();
+  updatePreview();
 }
 
-function renderFields() {
-  const container = get("fieldsContainer");
-  container.replaceChildren();
+function renderEditors() {
+  embedsContainer.replaceChildren();
 
-  fields.forEach(field => {
-    const wrapper = document.createElement("div");
-    wrapper.className = "field-item";
+  embeds.forEach(embed => {
+    const card = document.createElement("div");
+    card.className = "embed-form";
 
-    const name = document.createElement("input");
-    name.placeholder = "Field name";
-    name.value = field.name;
+    const heading = document.createElement("div");
+    heading.className = "section-heading";
 
-    const value = document.createElement("input");
-    value.placeholder = "Field value";
-    value.value = field.value;
-
-    const inlineLabel = document.createElement("label");
-    const inline = document.createElement("input");
-    inline.type = "checkbox";
-    inline.checked = field.inline;
-    inline.addEventListener("change", () => {
-      field.inline = inline.checked;
-      updateEditor();
-    });
-    inlineLabel.append(inline, document.createTextNode(" Inline"));
+    const title = document.createElement("h3");
+    title.textContent = `Embed #${embeds.indexOf(embed) + 1}`;
 
     const remove = document.createElement("button");
-    remove.textContent = "✕ Remove field";
-    remove.type = "button";
+    remove.className = "remove-embed";
+    remove.textContent = "Remove";
     remove.addEventListener("click", () => {
-      fields = fields.filter(f => f.id !== field.id);
-      renderFields();
-      updateEditor();
+      embeds = embeds.filter(item => item.id !== embed.id);
+      renderEditors();
+      updatePreview();
     });
 
-    name.addEventListener("input", () => {
-      field.name = name.value;
-      updateEditor();
+    heading.append(title, remove);
+    card.append(heading);
+
+    const fields = [
+      ["title", "Title", "text"],
+      ["url", "Title URL", "url"],
+      ["description", "Description", "textarea"],
+      ["image", "Image URL", "url"],
+      ["thumbnail", "Thumbnail URL", "url"],
+      ["footer", "Footer", "text"]
+    ];
+
+    fields.forEach(([key, label, type]) => {
+      const fieldLabel = document.createElement("label");
+      fieldLabel.textContent = label;
+      const field = type === "textarea"
+        ? document.createElement("textarea")
+        : document.createElement("input");
+
+      if (type !== "textarea") field.type = type;
+      field.value = embed[key];
+      field.placeholder = label;
+
+      field.addEventListener("input", () => {
+        embed[key] = field.value;
+        updatePreview();
+      });
+
+      card.append(fieldLabel, field);
     });
 
-    value.addEventListener("input", () => {
-      field.value = value.value;
-      updateEditor();
+    const colorLabel = document.createElement("label");
+    colorLabel.textContent = "Embed Color";
+
+    const color = document.createElement("input");
+    color.type = "color";
+    color.value = embed.color;
+
+    color.addEventListener("input", () => {
+      embed.color = color.value;
+      updatePreview();
     });
 
-    wrapper.append(name, value, inlineLabel, remove);
-    container.appendChild(wrapper);
+    card.append(colorLabel, color);
+    embedsContainer.append(card);
   });
 }
 
-ids.concat(["color", "hexColor", "timestamp"]).forEach(id => {
-  get(id).addEventListener("input", updateEditor);
-});
-
-get("color").addEventListener("input", () => {
-  get("hexColor").value = get("color").value;
-});
-
-get("hexColor").addEventListener("change", () => {
-  if (/^#[0-9a-fA-F]{6}$/.test(get("hexColor").value)) {
-    get("color").value = get("hexColor").value;
-    updateEditor();
-  }
-});
-
-get("addField").addEventListener("click", addField);
-
-get("copyBtn").addEventListener("click", async () => {
+function validDiscordUrl(value) {
   try {
-    await navigator.clipboard.writeText(get("jsonOutput").textContent);
-    get("copyBtn").textContent = "✓ Copied!";
-    setTimeout(() => get("copyBtn").textContent = "Copy JSON", 1500);
+    const url = new URL(value);
+    return (
+      url.protocol === "https:" &&
+      ["discord.com", "discordapp.com"].includes(url.hostname) &&
+      /^\/api\/webhooks\/\d+\/[^/]+\/?$/.test(url.pathname)
+    );
   } catch {
-    alert("Clipboard access is unavailable. Select and copy the JSON manually.");
+    return false;
+  }
+}
+
+function validHttpUrl(value) {
+  if (!value) return true;
+  try {
+    const url = new URL(value);
+    return url.protocol === "https:" || url.protocol === "http:";
+  } catch {
+    return false;
+  }
+}
+
+function buildPayload() {
+  const payload = {
+    content: contentInput.value,
+    allowed_mentions: { parse: [] },
+    embeds: embeds.map(embed => {
+      const result = {
+        color: parseInt(embed.color.replace("#", ""), 16)
+      };
+
+      if (embed.title) result.title = embed.title;
+      if (embed.description) result.description = embed.description;
+      if (embed.url) result.url = embed.url;
+      if (embed.image) result.image = { url: embed.image };
+      if (embed.thumbnail) result.thumbnail = { url: embed.thumbnail };
+      if (embed.footer) result.footer = { text: embed.footer };
+
+      return result;
+    })
+  };
+
+  return payload;
+}
+
+function updatePreview() {
+  previewContent.textContent = contentInput.value;
+  previewEmbeds.replaceChildren();
+
+  embeds.forEach(embed => {
+    const card = document.createElement("div");
+    card.className = "preview-embed";
+    card.style.borderLeftColor = embed.color;
+
+    if (embed.thumbnail && validHttpUrl(embed.thumbnail)) {
+      const thumbnail = document.createElement("img");
+      thumbnail.className = "thumbnail";
+      thumbnail.src = embed.thumbnail;
+      thumbnail.alt = "";
+      card.append(thumbnail);
+    }
+
+    if (embed.title) {
+      const heading = document.createElement("h3");
+      heading.textContent = embed.title;
+      card.append(heading);
+    }
+
+    if (embed.description) {
+      const description = document.createElement("p");
+      description.textContent = embed.description;
+      card.append(description);
+    }
+
+    if (embed.image && validHttpUrl(embed.image)) {
+      const image = document.createElement("img");
+      image.src = embed.image;
+      image.alt = "";
+      card.append(image);
+    }
+
+    if (embed.footer) {
+      const footer = document.createElement("div");
+      footer.className = "preview-footer";
+      footer.textContent = embed.footer;
+      card.append(footer);
+    }
+
+    previewEmbeds.append(card);
+  });
+}
+
+document.getElementById("addEmbed").addEventListener("click", createEmbed);
+
+contentInput.addEventListener("input", updatePreview);
+
+document.getElementById("showJson").addEventListener("click", () => {
+  jsonOutput.textContent = JSON.stringify(buildPayload(), null, 2);
+  jsonOutput.hidden = !jsonOutput.hidden;
+});
+
+document.getElementById("resetStudio").addEventListener("click", () => {
+  embeds = [];
+  nextId = 1;
+  webhookInput.value = "";
+  contentInput.value = "";
+  sendStatus.textContent = "";
+  jsonOutput.hidden = true;
+  renderEditors();
+  updatePreview();
+});
+
+document.getElementById("sendWebhook").addEventListener("click", async () => {
+  const webhook = webhookInput.value.trim();
+  const payload = buildPayload();
+
+  if (!validDiscordUrl(webhook)) {
+    sendStatus.textContent = "Introdu un link webhook Discord valid.";
+    return;
+  }
+
+  if (!payload.content.trim() && payload.embeds.length === 0) {
+    sendStatus.textContent = "Adaugă un mesaj sau cel puțin un embed.";
+    return;
+  }
+
+  if (payload.embeds.some(embed =>
+    (embed.title && embed.title.length > 256) ||
+    (embed.description && embed.description.length > 4096) ||
+    (embed.footer && embed.footer.text.length > 2048)
+  )) {
+    sendStatus.textContent = "Unul dintre câmpuri depășește limita Discord.";
+    return;
+  }
+
+  for (const embed of embeds) {
+    if (![embed.url, embed.image, embed.thumbnail].every(validHttpUrl)) {
+      sendStatus.textContent = "Verifică linkurile URL introduse.";
+      return;
+    }
+  }
+
+  sendStatus.textContent = "Se trimite...";
+  const button = document.getElementById("sendWebhook");
+  button.disabled = true;
+
+  try {
+    const response = await fetch("/api/webhook-send", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ webhook, payload })
+    });
+
+    if (!response.ok) {
+      const data = await response.json().catch(() => ({}));
+      throw new Error(data.error || "Discord nu a acceptat mesajul.");
+    }
+
+    sendStatus.textContent = "Mesaj trimis cu succes! 🎉";
+  } catch (error) {
+    sendStatus.textContent = "Eroare: " + error.message;
+  } finally {
+    button.disabled = false;
   }
 });
 
-get("downloadBtn").addEventListener("click", () => {
-  const blob = new Blob([get("jsonOutput").textContent], {
-    type: "application/json"
-  });
-
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = "rocord-embed.json";
-  link.click();
-  URL.revokeObjectURL(url);
-});
-
-get("resetBtn").addEventListener("click", () => {
-  ids.forEach(id => get(id).value = "");
-  get("color").value = "#8b5cf6";
-  get("timestamp").checked = false;
-  fields = [];
-  renderFields();
-  updateEditor();
-});
-
-updateEditor();
-      
+createEmbed();
+       

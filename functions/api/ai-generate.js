@@ -9,60 +9,153 @@ export async function onRequestPost({ request, env }) {
     }
 
     const body = await request.json();
+
     const prompt = String(body.prompt || "").trim();
     const type = String(body.type || "custom").slice(0, 40);
     const language = String(body.language || "Romanian").slice(0, 40);
     const complexity = String(body.complexity || "medium").slice(0, 40);
 
-    if (prompt.length < 10 || prompt.length > 4000) {
+    if (prompt.length < 10 || prompt.length > 2000) {
       return Response.json(
-        { error: "Prompt must contain between 10 and 4000 characters." },
+        { error: "Prompt must contain between 10 and 2000 characters." },
         { status: 400 }
       );
     }
 
     const instructions = `
-You are ROCORD AI, a Discord server structure generator.
+You are ROCORD AI, a professional Discord server structure designer.
 
-Create a complete Discord server structure based on the user's request.
+Your task is to generate a complete, attractive and creative Discord server structure.
 
+SERVER CONFIGURATION:
 Server type: ${type}
 Language: ${language}
 Complexity: ${complexity}
-User request: ${prompt}
 
-Return ONLY valid JSON with this exact structure:
+USER REQUEST:
+${prompt}
+
+DESIGN STYLE:
+
+Create a visually attractive Discord server using emojis and Unicode symbols.
+
+Use these symbols creatively:
+❖ ◈ ⌗ 〢 ┊ ・ ︱ 》 « » 『 』 「 」 ✦ ✧ ⋆ ╰ ╯
+
+Use emojis according to the purpose of each channel.
+
+CATEGORY EXAMPLES:
+📌・INFORMAȚII
+❖ COMMUNITY
+🎮・GAMING
+🚔・DEPARTAMENTE
+💼・MANAGEMENT
+🛡️・STAFF
+🔊・VOICE CHANNELS
+📂・RESURSE
+
+CHANNEL EXAMPLES:
+📢・anunțuri
+📜・regulament
+💬・discuții
+📸・media
+🎮・gaming
+🔒・staff-chat
+📋・staff-logs
+🎫・support
+🔊・General Voice
+🎙️・Meeting Room
+❖・general
+◈・informații
+〢・comenzi
+
+IMPORTANT DESIGN RULES:
+
+1. Every category must have an appropriate emoji or decorative symbol.
+2. Every channel should have an appropriate emoji or symbol.
+3. Do not use the same emoji for every channel.
+4. Match emojis to the actual purpose of each channel.
+5. Use decorative Unicode symbols naturally.
+6. Keep names readable and professional.
+7. Avoid excessive decoration.
+8. Use consistent formatting throughout the server.
+9. Use the requested language.
+10. Create realistic categories and channels based on the user's description.
+11. Do not generate empty categories.
+12. Create useful roles with appropriate permissions.
+13. Use different role colors.
+14. Make the structure detailed according to the selected complexity.
+15. Do not blindly copy the examples. Create original names based on the user's request.
+
+CHANNEL TYPES:
+- text
+- voice
+- announcement
+
+ROLE COLORS:
+Use valid HEX colors, for example #5865F2.
+
+OUTPUT FORMAT:
+
+Return ONLY valid JSON.
+Do not use Markdown.
+Do not add explanations outside JSON.
+
+Use exactly this structure:
+
 {
   "name": "Server name",
-  "description": "Short description",
+  "description": "Server description",
   "categories": [
     {
-      "name": "Category name",
+      "name": "📌・INFORMAȚII",
       "channels": [
         {
-          "name": "channel-name",
+          "name": "📢・anunțuri",
+          "type": "announcement",
+          "description": "Official announcements"
+        },
+        {
+          "name": "📜・regulament",
           "type": "text",
-          "description": "Channel purpose"
+          "description": "Server rules"
+        },
+        {
+          "name": "🔊・General Voice",
+          "type": "voice",
+          "description": "General voice channel"
         }
       ]
     }
   ],
   "roles": [
     {
-      "name": "Role name",
+      "name": "👑 Founder",
+      "color": "#E5B800",
+      "permissions": [
+        "View Channels",
+        "Send Messages",
+        "Manage Channels"
+      ]
+    },
+    {
+      "name": "🛡️ Administrator",
+      "color": "#E74C3C",
+      "permissions": [
+        "View Channels",
+        "Send Messages"
+      ]
+    },
+    {
+      "name": "👤 Member",
       "color": "#5865F2",
-      "permissions": ["View Channels", "Send Messages"]
+      "permissions": [
+        "View Channels",
+        "Send Messages"
+      ]
     }
   ]
 }
-
-Rules:
-- Create realistic and useful categories and channels.
-- Channel types can be text, voice, or announcement.
-- Use the requested language.
-- Create sensible roles and permissions.
-- Do not create dangerous or abusive content.
-- Return JSON only, without Markdown.
 `;
 
     const response = await fetch(
@@ -81,7 +174,7 @@ Rules:
           ],
           generationConfig: {
             responseMimeType: "application/json",
-            temperature: 0.7
+            temperature: 0.9
           }
         })
       }
@@ -91,7 +184,10 @@ Rules:
 
     if (!response.ok) {
       return Response.json(
-        { error: "Gemini API request failed.", details: result.error?.message || "Unknown API error" },
+        {
+          error: "Gemini API request failed.",
+          details: result.error?.message || "Unknown API error"
+        },
         { status: 502 }
       );
     }
@@ -118,11 +214,17 @@ Rules:
       throw new Error("Invalid server structure.");
     }
 
-    return Response.json({ success: true, server });
+    return Response.json({
+      success: true,
+      server
+    });
 
   } catch (error) {
     return Response.json(
-      { error: "Could not generate the server structure.", details: error.message },
+      {
+        error: "Could not generate the server structure.",
+        details: error.message
+      },
       { status: 500 }
     );
   }

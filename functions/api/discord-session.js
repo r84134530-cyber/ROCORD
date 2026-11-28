@@ -72,7 +72,7 @@ export async function onRequestGet({ request, env }) {
       env.SESSION_SECRET
     );
 
-    if (session.expires_at <= Date.now()) {
+    if (session.session_expires_at <= Date.now()) {
       await env.ROCORD_SESSIONS.delete(`session:${sessionId}`);
 
       return Response.json(

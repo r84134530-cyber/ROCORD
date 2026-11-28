@@ -1,0 +1,97 @@
+
+<!DOCTYPE html>
+<html lang="ro">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Text Styler | ROCORD</title>
+  <link rel="stylesheet" href="../css/style.css">
+  <link rel="stylesheet" href="../css/text-styler.css">
+</head>
+<body>
+
+<div class="styler-app">
+
+  <header class="styler-header">
+    <div>
+      <a href="../index.html" class="back-link">← ROCORD</a>
+      <h1>Text Styler</h1>
+      <p>Transformă textele simple în mesaje speciale pentru Discord.</p>
+    </div>
+    <div class="styler-badge">✦ TEXT STUDIO</div>
+  </header>
+
+  <main class="styler-layout">
+
+    <section class="styler-panel">
+      <h2>Text Editor</h2>
+
+      <label for="sourceText">Your text</label>
+      <textarea id="sourceText" rows="6"
+        placeholder="Scrie textul aici..."></textarea>
+
+      <h3>Discord formatting</h3>
+
+      <div class="format-buttons">
+        <button data-format="bold">** Bold **</button>
+        <button data-format="italic">* Italic *</button>
+        <button data-format="underline">__ Underline __</button>
+        <button data-format="strike">~~ Strike ~~</button>
+        <button data-format="code">` Code `</button>
+        <button data-format="spoiler">|| Spoiler ||</button>
+      </div>
+
+      <h3>Unicode styles</h3>
+
+      <div class="style-buttons">
+        <button data-style="bold">𝐁𝐨𝐥𝐝</button>
+        <button data-style="italic">𝘐𝘵𝘢𝘭𝘪𝘤</button>
+        <button data-style="script">𝓢𝓬𝓻𝓲𝓹𝓽</button>
+        <button data-style="double">𝔻𝕠𝕦𝕓𝕝𝕖</button>
+        <button data-style="monospace">𝙼𝚘𝚗𝚘</button>
+        <button data-style="small">Sᴍᴀʟʟ</button>
+      </div>
+
+      <div class="styler-actions">
+        <button id="copyText" class="primary-btn">Copy Text</button>
+        <button id="resetText" class="reset-btn">Reset</button>
+      </div>
+
+      <p id="copyStatus" role="status"></p>
+    </section>
+
+    <section class="styler-preview-panel">
+      <h2>Live Preview</h2>
+
+      <div class="discord-preview">
+        <div class="preview-avatar">R</div>
+        <div class="preview-message">
+          <div class="preview-username">
+            ROCORD <span>APP</span>
+            <small>Today at 20:12</small>
+          </div>
+          <div id="previewText" class="preview-text">
+            Textul tău va apărea aici...
+          </div>
+        </div>
+      </div>
+
+      <div class="output-section">
+        <h3>Generated Output</h3>
+        <textarea id="outputText" rows="5" readonly
+          placeholder="Rezultatul va apărea aici..."></textarea>
+        <button id="copyOutput" class="primary-btn">
+          Copy Output
+        </button>
+      </div>
+
+    </section>
+
+  </main>
+</div>
+
+<script src="../js/app.js"></script>
+<script src="../js/text-styler.js"></script>
+
+</body>
+</html>

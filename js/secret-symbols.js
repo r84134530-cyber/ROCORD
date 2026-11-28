@@ -195,10 +195,8 @@ document.addEventListener("DOMContentLoaded", () => {
       card.append(favorite, symbol, label);
 
       card.addEventListener("click", () => {
-        combination.push(character);
-        renderCombination();
-        copy(character);
-      });
+  copy(character);
+});
 
       grid.appendChild(card);
     });

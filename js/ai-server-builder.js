@@ -160,7 +160,17 @@ document.addEventListener("DOMContentLoaded", () => {
         })
       });
 
-      const result = await response.json();
+      const responseText = await response.text();
+
+let result;
+
+try {
+  result = JSON.parse(responseText);
+} catch {
+  throw new Error(
+    `Server response is not JSON. HTTP ${response.status}. Response: ${responseText.slice(0, 250)}`
+  );
+}
 
       if (!response.ok || !result.success) {
         throw new Error(
@@ -427,7 +437,17 @@ document.addEventListener("DOMContentLoaded", () => {
         body: JSON.stringify(payload)
       });
 
-      const result = await response.json();
+      const responseText = await response.text();
+
+let result;
+
+try {
+  result = JSON.parse(responseText);
+} catch {
+  throw new Error(
+    `Server response is not JSON. HTTP ${response.status}. Response: ${responseText.slice(0, 250)}`
+  );
+}
 
       if (!response.ok || !result.success) {
         if (result.partial) {

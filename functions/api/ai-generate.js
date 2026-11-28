@@ -64,6 +64,15 @@ async function callGemini(model, instructions, apiKey) {
   }
 }
 
+export async function onRequestGet() {
+  return Response.json({
+    success: true,
+    message: "ROCORD AI endpoint is online.",
+    endpoint: "ai-generate",
+    status: "READY"
+  });
+}
+
 export async function onRequestPost({ request, env }) {
   try {
     if (!env.GEMINI_API_KEY) {

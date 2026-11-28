@@ -1,0 +1,143 @@
+
+<!DOCTYPE html>
+<html lang="ro">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Embed Editor — ROCORD</title>
+<link rel="stylesheet" href="../css/style.css">
+<link rel="stylesheet" href="../css/embed-editor.css">
+</head>
+<body>
+
+<div class="layout">
+<aside class="sidebar">
+<a class="logo" href="../index.html">ROCORD<small>DISCORD TOOLKIT</small></a>
+<div class="nav-label">WORKSPACE</div>
+<nav class="navigation">
+<a class="nav-link" href="../index.html"><span>⌂</span> Dashboard</a>
+<a class="nav-link active" href="embed-editor.html"><span>▣</span> Embed Editor</a>
+<a class="nav-link" href="text-styler.html"><span>Aa</span> Text Styler</a>
+<a class="nav-link" href="secret-symbols.html"><span>❖</span> Secret Symbols</a>
+<a class="nav-link" href="ai-server-builder.html"><span>✧</span> AI Server Builder</a>
+<a class="nav-link" href="ai-prompt-generator.html"><span>✦</span> AI Prompt Generator</a>
+<a class="nav-link" href="json-studio.html"><span>{ }</span> JSON Studio</a>
+<a class="nav-link" href="webhook-studio.html"><span>⌁</span> Webhook Studio</a>
+<a class="nav-link" href="templates.html"><span>▤</span> Templates</a>
+</nav>
+<div class="sidebar-bottom">
+<button id="themeToggle" class="theme-button">☼ <span>Change theme</span></button>
+<div class="version">ROCORD v2.0</div>
+</div>
+</aside>
+
+<main class="main">
+<header class="editor-header">
+<div>
+<div class="breadcrumb">WORKSPACE / DESIGN STUDIO / EMBED EDITOR</div>
+<h1>Embed Editor</h1>
+<p class="subtitle">Create beautiful Discord embeds with a live preview.</p>
+</div>
+</header>
+
+<div class="editor-actions">
+<button id="resetBtn" class="secondary-btn">↻ Reset</button>
+<button id="copyBtn" class="secondary-btn">Copy JSON</button>
+<button id="downloadBtn" class="primary-btn">↓ Export JSON</button>
+</div>
+
+<div class="editor-layout">
+<section class="editor-panel">
+<h2>Embed Configuration</h2>
+
+<label>Author</label>
+<input id="author" placeholder="ROCORD Official">
+
+<label>Author URL</label>
+<input id="authorUrl" placeholder="https://example.com">
+
+<label>Author Icon URL</label>
+<input id="authorIcon" placeholder="https://example.com/icon.png">
+
+<label>Title</label>
+<input id="title" placeholder="Your embed title">
+
+<label>Title URL</label>
+<input id="titleUrl" placeholder="https://example.com">
+
+<label>Description</label>
+<textarea id="description" rows="5" placeholder="Write your embed description..."></textarea>
+
+<div class="color-row">
+<div>
+<label>Embed Color</label>
+<input id="color" type="color" value="#8b5cf6">
+</div>
+<div>
+<label>HEX Color</label>
+<input id="hexColor" value="#8b5cf6" maxlength="7">
+</div>
+</div>
+
+<label>Thumbnail URL</label>
+<input id="thumbnail" placeholder="https://example.com/image.png">
+
+<label>Image URL</label>
+<input id="image" placeholder="https://example.com/banner.png">
+
+<div class="fields-heading">
+<h3>Fields</h3>
+<button id="addField" class="secondary-btn">+ Add Field</button>
+</div>
+<div id="fieldsContainer"></div>
+
+<label>Footer Text</label>
+<input id="footer" placeholder="ROCORD © 2026">
+
+<label>Footer Icon URL</label>
+<input id="footerIcon" placeholder="https://example.com/footer.png">
+
+<label class="checkbox-label">
+<input type="checkbox" id="timestamp">
+Include timestamp
+</label>
+
+</section>
+
+<section class="preview-panel">
+<h2>Live Preview</h2>
+<p class="preview-description">Discord-style message preview</p>
+
+<div class="discord-preview">
+<div class="discord-message">
+<div class="avatar">R</div>
+<div class="message-content">
+<div class="username">ROCORD <span>APP</span></div>
+<div class="message-text">Here is your embed preview:</div>
+
+<div class="embed-preview" id="embedPreview">
+<div class="embed-author" id="previewAuthor"></div>
+<div class="embed-title" id="previewTitle"></div>
+<div class="embed-description" id="previewDescription"></div>
+<div id="previewFields" class="preview-fields"></div>
+<img id="previewThumbnail" class="preview-thumbnail" alt="">
+<img id="previewImage" class="preview-image" alt="">
+<div class="embed-footer" id="previewFooter"></div>
+</div>
+</div>
+</div>
+</div>
+
+<h3 class="json-heading">JSON Output</h3>
+<pre id="jsonOutput">{}</pre>
+</section>
+</div>
+
+</main>
+</div>
+
+<script src="../js/app.js"></script>
+<script src="../js/embed-editor.js"></script>
+</body>
+  </html>
+  

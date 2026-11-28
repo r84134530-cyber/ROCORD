@@ -2,146 +2,194 @@
 <!DOCTYPE html>
 <html lang="ro">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<meta name="theme-color" content="#080914">
-<title>ROCORD — Dashboard</title>
-<style>
-:root {
- --bg:#080914;--panel:#101221;--panel2:#15182a;
- --text:#f5f5ff;--muted:#9295ad;--border:#ffffff12;
- --accent:#9870ff;--blue:#579cff;
-}
-body.light {
- --bg:#f4f5fb;--panel:#ffffff;--panel2:#f0effa;
- --text:#171629;--muted:#77788e;--border:#17162915;
- --accent:#7044db;--blue:#327bdc;
-}
-*{box-sizing:border-box;margin:0;padding:0}
-body{background:var(--bg);color:var(--text);font-family:Inter,Arial,sans-serif;transition:.2s}
-button{font:inherit;cursor:pointer}
-.layout{display:flex;min-height:100vh}
-.sidebar{width:250px;background:var(--panel);border-right:1px solid var(--border);padding:26px 17px;position:fixed;inset:0 auto 0 0;z-index:5;display:flex;flex-direction:column}
-.logo{font-size:27px;font-weight:900;letter-spacing:2px;color:var(--accent);padding:0 12px 35px}
-.logo small{display:block;color:var(--muted);font-size:9px;letter-spacing:3px;margin-top:5px}
-.label{font-size:10px;color:var(--muted);font-weight:bold;letter-spacing:1.5px;padding:12px}
-.nav{display:flex;flex-direction:column;gap:6px}
-.nav button{border:0;background:transparent;color:var(--muted);padding:12px;border-radius:10px;text-align:left;display:flex;gap:12px;align-items:center;font-size:13px}
-.nav button:hover,.nav button.active{background:#9870ff20;color:var(--accent)}
-.nav .ico{width:20px;text-align:center;font-size:17px}
-.sidebar-bottom{margin-top:auto;border-top:1px solid var(--border);padding-top:17px}
-.main{margin-left:250px;width:calc(100% - 250px);padding:30px 4%;max-width:1700px}
-.topbar{display:flex;justify-content:space-between;align-items:center;margin-bottom:38px;gap:15px}
-.search{background:var(--panel);border:1px solid var(--border);padding:12px 16px;border-radius:11px;color:var(--muted);width:min(330px,55%)}
-.top-actions{display:flex;gap:10px}
-.iconbtn{background:var(--panel);border:1px solid var(--border);color:var(--text);padding:11px 14px;border-radius:10px}
-h1{font-size:clamp(27px,4vw,39px);letter-spacing:-1.5px}
-.subtitle{color:var(--muted);font-size:14px;margin-top:10px;line-height:1.6}
-.hero{background:linear-gradient(115deg,#25184b,#172b52 65%,#17172d);border:1px solid #9870ff35;border-radius:20px;padding:35px;margin:27px 0;position:relative;overflow:hidden}
-.hero:after{content:"✦";position:absolute;right:9%;top:5%;font-size:130px;color:#ffffff12}
-.hero h2{font-size:27px;margin-bottom:12px}
-.hero p{color:#d2c9ed;font-size:14px;max-width:520px;line-height:1.7}
-.hero button{margin-top:22px;background:#fff;color:#5434a4;border:0;border-radius:9px;padding:12px 18px;font-weight:bold}
-.section-title{font-size:18px;margin:30px 0 17px}
-.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:15px}
-.stat,.tool{background:var(--panel);border:1px solid var(--border);border-radius:15px;padding:20px}
-.stat .symbol{font-size:23px}
-.stat strong{display:block;font-size:25px;margin:12px 0 5px}
-.stat span,.tool p{font-size:12px;color:var(--muted)}
-.tools{display:grid;grid-template-columns:repeat(3,1fr);gap:15px}
-.tool{transition:.2s;cursor:pointer}
-.tool:hover{border-color:var(--accent);transform:translateY(-3px)}
-.tool .symbol{font-size:25px;margin-bottom:16px}
-.tool h3{font-size:15px;margin-bottom:8px}
-.tool p{line-height:1.6}
-.tag{display:inline-block;font-size:9px;color:var(--accent);background:#9870ff20;padding:5px 8px;border-radius:5px;margin-top:14px}
-.footer{color:var(--muted);font-size:11px;text-align:center;padding:35px 0}
-.mobile-title{display:none}
-@media(max-width:850px){
- .sidebar{width:75px;padding:20px 9px}
- .logo{font-size:18px;padding:5px 0 30px;text-align:center}
- .logo small,.nav button .txt,.label,.sidebar-bottom .txt{display:none}
- .nav button{justify-content:center;padding:13px 5px}
- .nav .ico{font-size:19px}
- .main{margin-left:75px;width:calc(100% - 75px);padding:22px 4%}
- .tools{grid-template-columns:repeat(2,1fr)}
-}
-@media(max-width:520px){
- .stats{grid-template-columns:1fr}
- .tools{grid-template-columns:1fr}
- .hero{padding:25px 20px}
- .topbar{margin-bottom:25px}
- .search{width:100%;font-size:11px}
-}
-</style>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#080914">
+  <title>ROCORD — Discord Toolkit</title>
+  <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
+
 <div class="layout">
-<aside class="sidebar">
- <div class="logo">ROCORD<small>DISCORD TOOLKIT</small></div>
- <div class="label">WORKSPACE</div>
- <nav class="nav">
-  <button class="active" onclick="showPage('Dashboard',this)"><span class="ico">⌂</span><span class="txt">Dashboard</span></button>
-  <button onclick="showPage('Design Studio',this)"><span class="ico">✦</span><span class="txt">Design Studio</span></button>
-  <button onclick="showPage('Secret Symbols',this)"><span class="ico">❖</span><span class="txt">Secret Symbols</span></button>
-  <button onclick="showPage('AI Studio',this)"><span class="ico">✧</span><span class="txt">AI Studio</span></button>
-  <button onclick="showPage('Developer Tools',this)"><span class="ico">⌘</span><span class="txt">Developer Tools</span></button>
-  <button onclick="showPage('Templates',this)"><span class="ico">▤</span><span class="txt">Templates</span></button>
- </nav>
- <div class="sidebar-bottom">
-  <button class="nav" onclick="showPage('Settings',this)" style="border:0;background:transparent;color:var(--muted);padding:12px;text-align:left">⚙ <span class="txt">Settings</span></button>
- </div>
-</aside>
-<main class="main">
- <div class="topbar">
-  <input class="search" id="search" placeholder="⌕  Search tools..." oninput="searchTools()">
-  <div class="top-actions">
-   <button class="iconbtn" onclick="toggleTheme()" title="Schimbă tema">☼</button>
-  </div>
- </div>
- <div id="content">
-  <h1>Welcome to ROCORD.</h1>
-  <p class="subtitle">Centrul tău de control pentru instrumentele Discord.</p>
-  <section class="hero">
-   <h2>CREATE MORE. DO MORE.</h2>
-   <p>Explorează o colecție de instrumente inteligente pentru design, organizare și dezvoltarea serverelor Discord.</p>
-   <button onclick="showPage('AI Studio')">Explore AI Studio →</button>
-  </section>
-  <h2 class="section-title">Your Workspace</h2>
-  <div class="stats">
-   <div class="stat"><div class="symbol">✦</div><strong>6</strong><span>Tool categories</span></div>
-   <div class="stat"><div class="symbol">◈</div><strong>∞</strong><span>Creative possibilities</span></div>
-   <div class="stat"><div class="symbol">⚡</div><strong>24/7</strong><span>Platform availability</span></div>
-  </div>
-  <h2 class="section-title">Explore Tools</h2>
-  <div class="tools" id="tools">
-   <div class="tool" data-name="Embed Editor" onclick="showPage('Embed Editor')"><div class="symbol">▣</div><h3>Embed Editor</h3><p>Create beautiful Discord embeds with a visual editor.</p><span class="tag">DESIGN STUDIO</span></div>
-   <div class="tool" data-name="Text Styler" onclick="showPage('Text Styler')"><div class="symbol">Aa</div><h3>Text Styler</h3><p>Customize your Discord text with stylish formatting.</p><span class="tag">DESIGN STUDIO</span></div>
-   <div class="tool" data-name="Secret Symbols" onclick="showPage('Secret Symbols')"><div class="symbol">❖</div><h3>Secret Symbols</h3><p>Discover and copy unique symbols for your server.</p><span class="tag">SYMBOLS</span></div>
-   <div class="tool" data-name="AI Server Builder" onclick="showPage('AI Server Builder')"><div class="symbol">✧</div><h3>AI Server Builder</h3><p>Plan your Discord server structure with AI.</p><span class="tag">AI STUDIO</span></div>
-   <div class="tool" data-name="JSON Studio" onclick="showPage('JSON Studio')"><div class="symbol">{ }</div><h3>JSON Studio</h3><p>Inspect, format and validate JSON data.</p><span class="tag">DEVELOPER</span></div>
-   <div class="tool" data-name="Webhook Studio" onclick="showPage('Webhook Studio')"><div class="symbol">⌁</div><h3>Webhook Studio</h3><p>Prepare and customize webhook messages.</p><span class="tag">DEVELOPER</span></div>
-  </div>
- </div>
- <div class="footer">ROCORD © 2026 · THE ULTIMATE DISCORD TOOLKIT</div>
-</main>
+
+  <aside class="sidebar">
+    <a class="logo" href="../index.html">
+      ROCORD
+      <small>DISCORD TOOLKIT</small>
+    </a>
+
+    <div class="nav-label">WORKSPACE</div>
+
+    <nav class="navigation">
+      <a class="nav-link active" href="index.html">
+        <span>⌂</span> Dashboard
+      </a>
+      <a class="nav-link" href="pages/embed-editor.html">
+        <span>▣</span> Embed Editor
+      </a>
+      <a class="nav-link" href="pages/text-styler.html">
+        <span>Aa</span> Text Styler
+      </a>
+      <a class="nav-link" href="pages/secret-symbols.html">
+        <span>❖</span> Secret Symbols
+      </a>
+      <a class="nav-link" href="pages/ai-server-builder.html">
+        <span>✧</span> AI Server Builder
+      </a>
+      <a class="nav-link" href="pages/ai-prompt-generator.html">
+        <span>✦</span> AI Prompt Generator
+      </a>
+      <a class="nav-link" href="pages/json-studio.html">
+        <span>{ }</span> JSON Studio
+      </a>
+      <a class="nav-link" href="pages/webhook-studio.html">
+        <span>⌁</span> Webhook Studio
+      </a>
+      <a class="nav-link" href="pages/templates.html">
+        <span>▤</span> Templates
+      </a>
+    </nav>
+
+    <div class="sidebar-bottom">
+      <button id="themeToggle" class="theme-button">
+        ☼ <span>Change theme</span>
+      </button>
+      <div class="version">ROCORD v2.0</div>
+    </div>
+  </aside>
+
+  <main class="main">
+
+    <header class="topbar">
+      <div>
+        <div class="breadcrumb">WORKSPACE / DASHBOARD</div>
+      </div>
+      <div class="top-actions">
+        <span class="status">● All systems ready</span>
+      </div>
+    </header>
+
+    <section class="welcome">
+      <div class="welcome-tag">THE ULTIMATE DISCORD TOOLKIT</div>
+      <h1>Welcome to <span>ROCORD.</span></h1>
+      <p>Your creative workspace for building better Discord experiences.</p>
+    </section>
+
+    <section class="hero">
+      <div class="hero-content">
+        <div class="hero-label">✦ ROCORD AI STUDIO</div>
+        <h2>Create more.<br>Do more.</h2>
+        <p>Discover powerful tools designed to help you create, customize and organize your Discord experience.</p>
+        <a href="pages/ai-server-builder.html" class="primary-button">
+          Explore AI Studio →
+        </a>
+      </div>
+      <div class="hero-decoration">R</div>
+    </section>
+
+    <section class="section">
+      <div class="section-heading">
+        <div>
+          <h2>Your Workspace</h2>
+          <p>Everything you need in one place.</p>
+        </div>
+      </div>
+
+      <div class="stats-grid">
+        <div class="stat-card">
+          <span class="stat-icon">✦</span>
+          <strong>8</strong>
+          <p>Available tools</p>
+        </div>
+        <div class="stat-card">
+          <span class="stat-icon">◈</span>
+          <strong>∞</strong>
+          <p>Creative possibilities</p>
+        </div>
+        <div class="stat-card">
+          <span class="stat-icon">⚡</span>
+          <strong>24/7</strong>
+          <p>Platform availability</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="section">
+      <div class="section-heading">
+        <div>
+          <h2>Explore Tools</h2>
+          <p>Choose your next creative tool.</p>
+        </div>
+      </div>
+
+      <div class="tools-grid">
+
+        <a class="tool-card" href="pages/embed-editor.html">
+          <span class="tool-icon">▣</span>
+          <h3>Embed Editor</h3>
+          <p>Create beautiful Discord embeds with a live preview.</p>
+          <span class="tool-category">DESIGN STUDIO</span>
+        </a>
+
+        <a class="tool-card" href="pages/text-styler.html">
+          <span class="tool-icon">Aa</span>
+          <h3>Text Styler</h3>
+          <p>Customize your Discord text and formatting.</p>
+          <span class="tool-category">DESIGN STUDIO</span>
+        </a>
+
+        <a class="tool-card" href="pages/secret-symbols.html">
+          <span class="tool-icon">❖</span>
+          <h3>Secret Symbols</h3>
+          <p>Discover unique symbols for your server.</p>
+          <span class="tool-category">SYMBOLS</span>
+        </a>
+
+        <a class="tool-card" href="pages/ai-server-builder.html">
+          <span class="tool-icon">✧</span>
+          <h3>AI Server Builder</h3>
+          <p>Generate and preview your Discord server structure.</p>
+          <span class="tool-category">AI STUDIO</span>
+        </a>
+
+        <a class="tool-card" href="pages/ai-prompt-generator.html">
+          <span class="tool-icon">✦</span>
+          <h3>AI Prompt Generator</h3>
+          <p>Create detailed prompts for Discord projects.</p>
+          <span class="tool-category">AI STUDIO</span>
+        </a>
+
+        <a class="tool-card" href="pages/json-studio.html">
+          <span class="tool-icon">{ }</span>
+          <h3>JSON Studio</h3>
+          <p>Format and validate JSON documents.</p>
+          <span class="tool-category">DEVELOPER TOOLS</span>
+        </a>
+
+        <a class="tool-card" href="pages/webhook-studio.html">
+          <span class="tool-icon">⌁</span>
+          <h3>Webhook Studio</h3>
+          <p>Design and prepare webhook messages.</p>
+          <span class="tool-category">DEVELOPER TOOLS</span>
+        </a>
+
+        <a class="tool-card" href="pages/templates.html">
+          <span class="tool-icon">▤</span>
+          <h3>Templates Community</h3>
+          <p>Explore and share Discord server templates.</p>
+          <span class="tool-category">COMMUNITY</span>
+        </a>
+
+      </div>
+    </section>
+
+    <footer>
+      ROCORD © 2026 · THE ULTIMATE DISCORD TOOLKIT
+    </footer>
+
+  </main>
 </div>
-<script>
-function toggleTheme(){document.body.classList.toggle('light')}
-function showPage(name,button){
- document.querySelectorAll('.nav button').forEach(b=>b.classList.remove('active'));
- if(button)button.classList.add('active');
- if(name==='Dashboard'){location.reload();return}
- document.getElementById('content').innerHTML=
- '<h1>'+name+'</h1><p class="subtitle">Welcome to '+name+' on ROCORD.</p>'+
- '<section class="hero"><h2>Coming soon.</h2><p>We are preparing this tool for the ROCORD platform. Its full functionality will be added in the next development stages.</p><button onclick="location.reload()">← Back to Dashboard</button></section>';
-}
-function searchTools(){
- let q=document.getElementById('search').value.toLowerCase();
- document.querySelectorAll('.tool').forEach(t=>{
-  t.style.display=t.dataset.name.toLowerCase().includes(q)?'block':'none';
- });
-}
-</script>
+
+<script src="js/app.js"></script>
 </body>
 </html>

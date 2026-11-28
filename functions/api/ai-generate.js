@@ -1,11 +1,13 @@
 
-async function callGemini(model, instructions, apiKey) {
+const MODEL = "gemini-3.5-flash-lite";
+
+async function callGemini(instructions, apiKey) {
   const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 18000);
+  const timeout = setTimeout(() => controller.abort(), 12000);
 
   try {
     const response = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,
+      `https://generativelanguage.googleapis.com/v1beta/models/${MODEL}:generateContent`,
       {
         method: "POST",
         headers: {
@@ -20,8 +22,8 @@ async function callGemini(model, instructions, apiKey) {
           ],
           generationConfig: {
             responseMimeType: "application/json",
-            temperature: 0.8,
-            maxOutputTokens: 4096
+            temperature: 0.6,
+            maxOutputTokens: 2048
           }
         }),
         signal: controller.signal
@@ -35,7 +37,11 @@ async function callGemini(model, instructions, apiKey) {
     try {
       data = JSON.parse(raw);
     } catch {
-      throw new Error("Gemini returned an invalid response.");
+      return {
+        ok: false,
+        status: response.status,
+        error: "Gemini returned an invalid response."
+      };
     }
 
     return {
@@ -45,18 +51,12 @@ async function callGemini(model, instructions, apiKey) {
     };
 
   } catch (error) {
-    if (error.name === "AbortError") {
-      return {
-        ok: false,
-        status: 408,
-        error: "Request timed out."
-      };
-    }
-
     return {
       ok: false,
-      status: 502,
-      error: error.message
+      status: error.name === "AbortError" ? 408 : 502,
+      error: error.name === "AbortError"
+        ? "Gemini response timed out."
+        : error.message
     };
 
   } finally {
@@ -77,7 +77,7 @@ export async function onRequestPost({ request, env }) {
   try {
     if (!env.GEMINI_API_KEY) {
       return Response.json(
-        { error: "Gemini API key is not configured." },
+        { success: false, error: "Gemini API key is missing." },
         { status: 500 }
       );
     }
@@ -88,7 +88,7 @@ export async function onRequestPost({ request, env }) {
       body = await request.json();
     } catch {
       return Response.json(
-        { error: "Invalid request JSON." },
+        { success: false, error: "Invalid request JSON." },
         { status: 400 }
       );
     }
@@ -101,6 +101,7 @@ export async function onRequestPost({ request, env }) {
     if (prompt.length < 10 || prompt.length > 2000) {
       return Response.json(
         {
+          success: false,
           error: "Prompt must contain between 10 and 2000 characters."
         },
         { status: 400 }
@@ -108,50 +109,30 @@ export async function onRequestPost({ request, env }) {
     }
 
     const instructions = `
-You are ROCORD AI, a professional Discord server structure designer.
+You are ROCORD AI, a Discord server structure generator.
 
-Create a complete, attractive and creative Discord server structure.
+Create a useful and professional Discord server.
 
-SERVER CONFIGURATION:
-Server type: ${type}
-Language: ${language}
-Complexity: ${complexity}
+SERVER TYPE: ${type}
+LANGUAGE: ${language}
+COMPLEXITY: ${complexity}
 
 USER REQUEST:
 ${prompt}
 
-DESIGN STYLE:
+RULES:
+- Use appropriate emojis and symbols in category and channel names.
+- Keep names readable and consistent.
+- Create realistic categories and channels.
+- Include text, voice and announcement channel types.
+- Use valid HEX colors for roles.
+- Do not create empty categories.
+- Avoid excessive decoration.
+- Respect the requested language.
+- Keep the structure compact and useful.
 
-Use emojis and Unicode symbols creatively:
-❖ ◈ ⌗ 〢 ┊ ・ ︱ 》 « » 『 』 「 」 ✦ ✧ ⋆ ╰ ╯
-
-DESIGN RULES:
-
-1. Every category must have an appropriate emoji or symbol.
-2. Every channel must have an appropriate emoji or symbol.
-3. Do not use the same emoji everywhere.
-4. Match emojis to the purpose of each channel.
-5. Keep names readable and professional.
-6. Use consistent formatting.
-7. Use the requested language.
-8. Create realistic categories and channels.
-9. Do not generate empty categories.
-10. Create useful roles.
-11. Use different valid HEX role colors.
-12. Match the selected complexity.
-13. Create original names.
-14. Avoid excessive decoration.
-
-CHANNEL TYPES:
-- text
-- voice
-- announcement
-
-OUTPUT FORMAT:
-
-Return ONLY valid JSON.
-Do not use Markdown.
-Do not add explanations outside JSON.
+OUTPUT:
+Return ONLY valid JSON. No Markdown or explanations.
 
 Use exactly this structure:
 
@@ -168,14 +149,14 @@ Use exactly this structure:
           "description": "Official announcements"
         },
         {
-          "name": "📜・regulament",
+          "name": "💬・general",
           "type": "text",
-          "description": "Server rules"
+          "description": "General conversation"
         },
         {
           "name": "🔊・General Voice",
           "type": "voice",
-          "description": "General voice channel"
+          "description": "Voice conversations"
         }
       ]
     }
@@ -184,92 +165,58 @@ Use exactly this structure:
     {
       "name": "👑 Founder",
       "color": "#E5B800",
-      "permissions": [
-        "View Channels",
-        "Send Messages"
-      ]
+      "permissions": ["View Channels", "Send Messages"]
     },
     {
       "name": "🛡️ Administrator",
       "color": "#E74C3C",
-      "permissions": [
-        "View Channels",
-        "Send Messages"
-      ]
+      "permissions": ["View Channels", "Send Messages"]
     },
     {
       "name": "👤 Member",
       "color": "#5865F2",
-      "permissions": [
-        "View Channels",
-        "Send Messages"
-      ]
+      "permissions": ["View Channels", "Send Messages"]
     }
   ]
 }
+
+Generate a compact structure appropriate to the selected complexity.
 `;
 
-    const models = [
-      "gemini-3.8-flash",
-      "gemini-3.5-flash-lite"
-    ];
+    const attempt = await callGemini(
+      instructions,
+      env.GEMINI_API_KEY
+    );
 
-    let result = null;
-    let usedModel = null;
-    let lastError = null;
-
-    for (let i = 0; i < models.length; i++) {
-      const model = models[i];
-
-      const attempt = await callGemini(
-        model,
-        instructions,
-        env.GEMINI_API_KEY
-      );
-
-      if (attempt.ok) {
-        result = attempt.data;
-        usedModel = model;
-        break;
-      }
-
-      lastError = attempt;
-
-      const canFallback =
-        attempt.status === 503 ||
-        attempt.status === 429 ||
-        attempt.status === 408 ||
-        attempt.status === 502;
-
-      if (!canFallback || i === models.length - 1) {
-        break;
-      }
-    }
-
-    if (!result) {
-      const status = lastError?.status || 502;
+    if (!attempt.ok) {
+      const status = attempt.status;
 
       return Response.json(
         {
+          success: false,
           error:
-            status === 503 || status === 429
-              ? "Both Gemini models are currently unavailable. Please try again later."
-              : status === 408
-                ? "Gemini took too long to respond. Please try again."
-                : "Gemini generation failed.",
+            status === 429
+              ? "Gemini rate limit reached. Please try again shortly."
+              : status === 503
+                ? "Gemini is temporarily unavailable. Please try again."
+                : status === 408
+                  ? "Gemini took too long to respond. Please try again."
+                  : "Gemini generation failed.",
           details:
-            lastError?.data?.error?.message ||
-            lastError?.error ||
+            attempt.data?.error?.message ||
+            attempt.error ||
             "Unknown Gemini error."
         },
         {
-          status: status === 429 ? 429 : 502
+          status: [400, 401, 403, 429, 503].includes(status)
+            ? status
+            : 502
         }
       );
     }
 
     const generatedText =
-      result.candidates?.[0]?.content?.parts
+      attempt.data.candidates?.[0]?.content?.parts
         ?.map(part => part.text || "")
         .join("")
         .trim();
@@ -277,7 +224,8 @@ Use exactly this structure:
     if (!generatedText) {
       return Response.json(
         {
-          error: "Gemini returned an empty response. Please try again."
+          success: false,
+          error: "Gemini returned an empty response."
         },
         { status: 502 }
       );
@@ -290,6 +238,7 @@ Use exactly this structure:
     } catch {
       return Response.json(
         {
+          success: false,
           error: "Gemini generated invalid JSON. Please try again."
         },
         { status: 502 }
@@ -297,12 +246,14 @@ Use exactly this structure:
     }
 
     if (
+      !server ||
       typeof server.name !== "string" ||
       !Array.isArray(server.categories) ||
       !Array.isArray(server.roles)
     ) {
       return Response.json(
         {
+          success: false,
           error: "Gemini returned an incomplete server structure."
         },
         { status: 502 }
@@ -315,6 +266,7 @@ Use exactly this structure:
     ) {
       return Response.json(
         {
+          success: false,
           error: "Generated structure is too large."
         },
         { status: 502 }
@@ -333,6 +285,7 @@ Use exactly this structure:
     if (totalChannels > 100) {
       return Response.json(
         {
+          success: false,
           error: "Generated structure contains too many channels."
         },
         { status: 502 }
@@ -342,12 +295,13 @@ Use exactly this structure:
     return Response.json({
       success: true,
       server,
-      model: usedModel
+      model: MODEL
     });
 
   } catch (error) {
     return Response.json(
       {
+        success: false,
         error: "Could not generate the server structure.",
         details: error.message
       },

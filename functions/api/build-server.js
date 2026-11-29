@@ -70,9 +70,59 @@ async function discordRequest(path, token, method = "GET", body = null) {
   throw new Error("Cererea Discord nu a putut fi finalizată.");
 }
 
+
 async function getSession(request, env) {
   const cookies = request.headers.get("Cookie") || "";
   const match = cookies.match(/(?:^|;\s*)rocord_session=([^;]+)/);
+
+  if (!match) return null;
+
+  const id = match[1];
+
+  if (!/^[a-f0-9-]{36}$/i.test(id)) return null;
+
+  const encrypted = await env.ROCORD_SESSIONS.get(`session:${id}`);
+
+  if (!encrypted) return null;
+
+  // Formatul salvat de discord-callback.js:
+  // Base64(iv + ciphertext)
+  const combined = Uint8Array.from(
+    atob(encrypted),
+    character => character.charCodeAt(0)
+  );
+
+  if (combined.length <= 12) {
+    throw new Error("Datele sesiunii sunt invalide.");
+  }
+
+  const iv = combined.slice(0, 12);
+  const ciphertext = combined.slice(12);
+
+  const material = await crypto.subtle.digest(
+    "SHA-256",
+    new TextEncoder().encode(env.SESSION_SECRET)
+  );
+
+  const key = await crypto.subtle.importKey(
+    "raw",
+    material,
+    { name: "AES-GCM" },
+    false,
+    ["decrypt"]
+  );
+
+  const decrypted = await crypto.subtle.decrypt(
+    { name: "AES-GCM", iv },
+    key,
+    ciphertext
+  );
+
+  return JSON.parse(
+    new TextDecoder().decode(decrypted)
+  );
+}
+
 
   if (!match) return null;
 

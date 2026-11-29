@@ -22,6 +22,33 @@ document.addEventListener("DOMContentLoaded", () => {
     status.appendChild(document.createTextNode(message));
   }
 
+  function showLogin() {
+    grid.replaceChildren();
+    empty.hidden = true;
+    count.textContent = "Neconectat";
+
+    status.hidden = false;
+    status.classList.add("error");
+    status.replaceChildren();
+
+    const message = document.createElement("p");
+    message.textContent =
+      "Pentru a continua, trebuie să conectezi contul tău Discord.";
+
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "select-server-btn";
+    button.textContent = "Conectează-te cu Discord";
+
+    button.addEventListener("click", () => {
+      button.disabled = true;
+      button.textContent = "Se conectează...";
+      window.location.href = "/api/discord-login";
+    });
+
+    status.append(message, button);
+  }
+
   function createCheck(label, valid) {
     const item = document.createElement("span");
     item.className = `check-item ${valid ? "ok" : "bad"}`;
@@ -134,16 +161,15 @@ document.addEventListener("DOMContentLoaded", () => {
         cache: "no-store"
       });
 
-      const data = await response.json();
+      const data = await response.json().catch(() => null);
 
-      if (response.status === 401) {
-        showStatus("Trebuie să te conectezi cu Discord.", true);
-        count.textContent = "Neconectat";
+      if (response.status === 401 || data?.connected === false) {
+        showLogin();
         return;
       }
 
-      if (!response.ok || !data.success) {
-        throw new Error(data.error || "Nu am putut încărca serverele.");
+      if (!response.ok || !data?.success) {
+        throw new Error(data?.error || "Nu am putut încărca serverele.");
       }
 
       if (!Array.isArray(data.guilds)) {
@@ -153,6 +179,7 @@ document.addEventListener("DOMContentLoaded", () => {
       servers = data.guilds;
 
       status.hidden = true;
+      status.classList.remove("error");
       renderServers();
 
       if (servers.length === 0) {
@@ -179,4 +206,3 @@ document.addEventListener("DOMContentLoaded", () => {
 
   loadServers();
 });
-        

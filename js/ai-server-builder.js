@@ -1,62 +1,58 @@
 
-document.addEventListener("DOMContentLoaded", () => {
+document.addEventListener("DOMContentLoaded", async () => {
 
   // ==========================================
-  // 1. VERIFICARE OBLIGATORIE SERVER DISCORD
+  // 1. VERIFICARE CONECTARE ȘI SERVER DISCORD
   // ==========================================
 
+  async function checkAccess() {
+    try {
+      const response = await fetch("/api/discord-session", {
+        method: "GET",
+        credentials: "same-origin",
+        cache: "no-store"
+      });
 
-// 1. VERIFICARE CONECTARE ȘI SERVER DISCORD
+      const data = await response.json().catch(() => null);
 
-async function checkAccess() {
-  try {
-    const response = await fetch("/api/discord-session", {
-      method: "GET",
-      credentials: "same-origin",
-      cache: "no-store"
-    });
+      if (!response.ok || !data?.connected) {
+        sessionStorage.removeItem("rocord_selected_guild");
+        sessionStorage.removeItem("rocord_selected_guild_name");
 
-    const data = await response.json().catch(() => null);
+        window.location.replace("/pages/select-server.html");
+        return false;
+      }
 
-    if (response.status === 401 || !data?.connected) {
-      sessionStorage.removeItem("rocord_selected_guild");
-      sessionStorage.removeItem("rocord_selected_guild_name");
+      const selectedGuild = sessionStorage.getItem(
+        "rocord_selected_guild"
+      );
 
+      if (!selectedGuild || !/^\d{17,20}$/.test(selectedGuild)) {
+        sessionStorage.removeItem("rocord_selected_guild");
+        sessionStorage.removeItem("rocord_selected_guild_name");
+
+        window.location.replace("/pages/select-server.html");
+        return false;
+      }
+
+      return true;
+
+    } catch (error) {
+      console.error("ROCORD access check:", error);
       window.location.replace("/pages/select-server.html");
       return false;
     }
-
-    if (!response.ok) {
-      throw new Error("Nu am putut verifica sesiunea Discord.");
-    }
-
-    const selectedGuild = sessionStorage.getItem(
-      "rocord_selected_guild"
-    );
-
-    if (!selectedGuild || !/^\d{17,20}$/.test(selectedGuild)) {
-      sessionStorage.removeItem("rocord_selected_guild");
-      sessionStorage.removeItem("rocord_selected_guild_name");
-
-      window.location.replace("/pages/select-server.html");
-      return false;
-    }
-
-    return true;
-
-  } catch (error) {
-    console.error("ROCORD access check:", error);
-    window.location.replace("/pages/select-server.html");
-    return false;
   }
-}
 
+  const allowed = await checkAccess();
 
-  checkAccess().then(allowed => {
   if (!allowed) return;
 
-  initializeBuilder();
-});
+  // ==========================================
+  // 2. ELEMENTE HTML
+  // ==========================================
+
+  const $ = id => document.getElementById(id);
 
   const prompt = $("serverPrompt");
   const generate = $("generateServer");
@@ -66,6 +62,19 @@ async function checkAccess() {
   const message = $("builderMessage");
   const buildButton = $("buildServer");
 
+  if (
+    !prompt ||
+    !generate ||
+    !preview ||
+    !tree ||
+    !rolesList ||
+    !message ||
+    !buildButton
+  ) {
+    console.error("ROCORD: One or more required HTML elements are missing.");
+    return;
+  }
+
   let selectedType = "gaming";
   let server = null;
   let originalServer = null;
@@ -73,7 +82,7 @@ async function checkAccess() {
   let isBuilding = false;
 
   // ==========================================
-  // 2. FUNCȚII GENERALE
+  // 3. FUNCȚII GENERALE
   // ==========================================
 
   function clone(value) {
@@ -107,8 +116,8 @@ async function checkAccess() {
     return {
       name: data.name.slice(0, 100),
       description: String(data.description || ""),
-      language: $("serverLanguage").value,
-      complexity: $("serverComplexity").value,
+      language: $("serverLanguage")?.value || "ro",
+      complexity: $("serverComplexity")?.value || "medium",
       prompt: prompt.value.trim(),
 
       categories: data.categories.slice(0, 30).map(category => ({
@@ -162,24 +171,37 @@ async function checkAccess() {
   }
 
   // ==========================================
-  // 3. PROMPT COUNTER
+  // 4. PROMPT COUNTER
   // ==========================================
 
-  $("promptCounter").textContent = "0 / 2000 characters";
+  const promptCounter = $("promptCounter");
+  const clearPrompt = $("clearPrompt");
+
+  if (promptCounter) {
+    promptCounter.textContent = `${prompt.value.length} / 2000 characters`;
+  }
 
   prompt.addEventListener("input", () => {
-    $("promptCounter").textContent =
-      `${prompt.value.length} / 2000 characters`;
+    if (promptCounter) {
+      promptCounter.textContent =
+        `${prompt.value.length} / 2000 characters`;
+    }
   });
 
-  $("clearPrompt").addEventListener("click", () => {
-    prompt.value = "";
-    $("promptCounter").textContent = "0 / 2000 characters";
-    showMessage("Prompt cleared.");
-  });
+  if (clearPrompt) {
+    clearPrompt.addEventListener("click", () => {
+      prompt.value = "";
+
+      if (promptCounter) {
+        promptCounter.textContent = "0 / 2000 characters";
+      }
+
+      showMessage("Prompt cleared.");
+    });
+  }
 
   // ==========================================
-  // 4. SELECTARE TIP SERVER
+  // 5. SELECTARE TIP SERVER
   // ==========================================
 
   document.querySelectorAll(".type-card").forEach(button => {
@@ -193,7 +215,7 @@ async function checkAccess() {
   });
 
   // ==========================================
-  // 5. GENERARE AI
+  // 6. GENERARE AI
   // ==========================================
 
   async function generateWithAI() {
@@ -228,8 +250,8 @@ async function checkAccess() {
         body: JSON.stringify({
           prompt: userPrompt,
           type: selectedType,
-          language: $("serverLanguage").value,
-          complexity: $("serverComplexity").value
+          language: $("serverLanguage")?.value || "ro",
+          complexity: $("serverComplexity")?.value || "medium"
         })
       });
 
@@ -272,7 +294,7 @@ async function checkAccess() {
   }
 
   // ==========================================
-  // 6. AFIȘARE CATEGORII ȘI CANALE
+  // 7. AFIȘARE CATEGORII ȘI CANALE
   // ==========================================
 
   function renderTree() {
@@ -382,7 +404,7 @@ async function checkAccess() {
   }
 
   // ==========================================
-  // 7. AFIȘARE ROLURI
+  // 8. AFIȘARE ROLURI
   // ==========================================
 
   function renderRoles() {
@@ -437,7 +459,7 @@ async function checkAccess() {
   }
 
   // ==========================================
-  // 8. CONSTRUIRE SERVER DISCORD
+  // 9. CONSTRUIRE SERVER DISCORD
   // ==========================================
 
   async function buildDiscordServer() {
@@ -580,70 +602,81 @@ async function checkAccess() {
   }
 
   // ==========================================
-  // 9. BUTOANE SUPLIMENTARE
+  // 10. BUTOANE SUPLIMENTARE
   // ==========================================
 
   generate.addEventListener("click", generateWithAI);
 
-  $("addCategory").addEventListener("click", () => {
-    if (!server) return;
+  const addCategory = $("addCategory");
+  if (addCategory) {
+    addCategory.addEventListener("click", () => {
+      if (!server) return;
 
-    server.categories.push({
-      name: "NEW CATEGORY",
-      channels: [{
-        name: "new-channel",
-        type: "text",
-        description: ""
-      }]
+      server.categories.push({
+        name: "NEW CATEGORY",
+        channels: [{
+          name: "new-channel",
+          type: "text",
+          description: ""
+        }]
+      });
+
+      renderTree();
     });
+  }
 
-    renderTree();
-  });
+  const addRole = $("addRole");
+  if (addRole) {
+    addRole.addEventListener("click", () => {
+      if (!server) return;
 
-  $("addRole").addEventListener("click", () => {
-    if (!server) return;
+      server.roles.push({
+        name: "New Role",
+        color: "#5865F2",
+        permissions: []
+      });
 
-    server.roles.push({
-      name: "New Role",
-      color: "#5865F2",
-      permissions: []
+      renderRoles();
     });
+  }
 
-    renderRoles();
-  });
+  const resetPreview = $("resetPreview");
+  if (resetPreview) {
+    resetPreview.addEventListener("click", () => {
+      if (!originalServer) return;
 
-  $("resetPreview").addEventListener("click", () => {
-    if (!originalServer) return;
+      server = clone(originalServer);
+      renderPreview();
 
-    server = clone(originalServer);
-    renderPreview();
+      showMessage(
+        "Preview restored to the original AI-generated structure."
+      );
+    });
+  }
 
-    showMessage(
-      "Preview restored to the original AI-generated structure."
-    );
-  });
+  const downloadStructure = $("downloadStructure");
+  if (downloadStructure) {
+    downloadStructure.addEventListener("click", () => {
+      if (!server) return;
 
-  $("downloadStructure").addEventListener("click", () => {
-    if (!server) return;
+      const blob = new Blob(
+        [JSON.stringify(server, null, 2)],
+        { type: "application/json" }
+      );
 
-    const blob = new Blob(
-      [JSON.stringify(server, null, 2)],
-      { type: "application/json" }
-    );
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
 
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
+      link.href = url;
+      link.download = "rocord-server-structure.json";
+      link.click();
 
-    link.href = url;
-    link.download = "rocord-server-structure.json";
-    link.click();
+      URL.revokeObjectURL(url);
 
-    URL.revokeObjectURL(url);
-
-    showMessage("JSON structure downloaded.");
-  });
+      showMessage("JSON structure downloaded.");
+    });
+  }
 
   buildButton.addEventListener("click", buildDiscordServer);
 
 });
-                              

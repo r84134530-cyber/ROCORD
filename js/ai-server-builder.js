@@ -52,7 +52,11 @@ async function checkAccess() {
 }
 
 
-  const $ = id => document.getElementById(id);
+  checkAccess().then(allowed => {
+  if (!allowed) return;
+
+  initializeBuilder();
+});
 
   const prompt = $("serverPrompt");
   const generate = $("generateServer");

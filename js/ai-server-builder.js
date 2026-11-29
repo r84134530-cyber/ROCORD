@@ -5,15 +5,52 @@ document.addEventListener("DOMContentLoaded", () => {
   // 1. VERIFICARE OBLIGATORIE SERVER DISCORD
   // ==========================================
 
-  const selectedGuild = sessionStorage.getItem("rocord_selected_guild");
 
-  if (!selectedGuild || !/^\d{17,20}$/.test(selectedGuild)) {
-    sessionStorage.removeItem("rocord_selected_guild");
-    sessionStorage.removeItem("rocord_selected_guild_name");
+// 1. VERIFICARE CONECTARE ȘI SERVER DISCORD
 
+async function checkAccess() {
+  try {
+    const response = await fetch("/api/discord-session", {
+      method: "GET",
+      credentials: "same-origin",
+      cache: "no-store"
+    });
+
+    const data = await response.json().catch(() => null);
+
+    if (response.status === 401 || !data?.connected) {
+      sessionStorage.removeItem("rocord_selected_guild");
+      sessionStorage.removeItem("rocord_selected_guild_name");
+
+      window.location.replace("/pages/select-server.html");
+      return false;
+    }
+
+    if (!response.ok) {
+      throw new Error("Nu am putut verifica sesiunea Discord.");
+    }
+
+    const selectedGuild = sessionStorage.getItem(
+      "rocord_selected_guild"
+    );
+
+    if (!selectedGuild || !/^\d{17,20}$/.test(selectedGuild)) {
+      sessionStorage.removeItem("rocord_selected_guild");
+      sessionStorage.removeItem("rocord_selected_guild_name");
+
+      window.location.replace("/pages/select-server.html");
+      return false;
+    }
+
+    return true;
+
+  } catch (error) {
+    console.error("ROCORD access check:", error);
     window.location.replace("/pages/select-server.html");
-    return;
+    return false;
   }
+}
+
 
   const $ = id => document.getElementById(id);
 

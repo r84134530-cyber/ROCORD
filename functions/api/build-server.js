@@ -347,20 +347,20 @@ export async function onRequestPost({ request, env }) {
     }
 
     // Verificăm botul.
-    const botGuild = await discordRequest(
-      `/guilds/${guildId}`,
-      env.DISCORD_BOT_TOKEN
-    );
+ const botUser = await discordRequest(
+  "/users/@me",
+  env.DISCORD_BOT_TOKEN
+);
 
-    const botMember = await discordRequest(
-      `/guilds/${guildId}/members/@me`,
-      env.DISCORD_BOT_TOKEN
-    );
+const botGuild = await discordRequest(
+  `/guilds/${guildId}`,
+  env.DISCORD_BOT_TOKEN
+);
 
-    const guildRoles = await discordRequest(
-      `/guilds/${guildId}/roles`,
-      env.DISCORD_BOT_TOKEN
-    );
+const botMember = await discordRequest(
+  `/guilds/${guildId}/members/${botUser.id}`,
+  env.DISCORD_BOT_TOKEN
+);
 
     const botRoleIds = botMember.roles || [];
 
